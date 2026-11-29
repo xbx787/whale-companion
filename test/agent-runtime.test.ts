@@ -1119,27 +1119,29 @@ describe('subagents, interactions and goal truth in the snapshot', () => {
     expect(thinking?.endedAt).toBeTruthy()
   })
 
-  it('一次只允许一条待确认的插话，回显后才放行下一条', async () => {
+  it('连续插话不再互相阻塞，按顺序贴回时间线', async () => {
     let finish!: (reply: { text: string }) => void
+    let thinking!: (text: string, segment?: number) => void
     const steers: string[] = []
-    let echo!: (messageId: string) => void
     const model = {
-      respond: () => new Promise<{ text: string }>((resolve) => { finish = resolve }),
-      steer: async (text: string) => { steers.push(text); return { accepted: true, messageId: 'm1' } },
-      setSteerEchoListener: (listener: (messageId: string) => void) => { echo = listener }
+      respond: (_history: unknown, _signal: unknown, _progress: unknown, _session: unknown,
+        _tool: unknown, _usage: unknown, onThinking?: (text: string, segment?: number) => void) => {
+        thinking = onThinking as (text: string, segment?: number) => void
+        return new Promise<{ text: string }>((resolve) => { finish = resolve })
+      },
+      steer: async (text: string) => { steers.push(text); return { accepted: true, messageId: `m${steers.length}` } }
     } as ModelClient
     const runtime = new AgentRuntime(new NoteStore(testRoot), undefined, undefined, model)
     const running = runtime.sendMessage('开始')
     await vi.waitFor(() => expect(runtime.isRunning()).toBe(true))
 
     await expect(runtime.steerMessage('第一条插话')).resolves.toBe(true)
-    await expect(runtime.steerMessage('第二条插话')).resolves.toBe(false)
-    expect(steers).toEqual(['第一条插话'])
-    expect(runtime.getSnapshot().steering?.text).toBe('第一条插话')
-
-    echo('m1')
     await expect(runtime.steerMessage('第二条插话')).resolves.toBe(true)
     expect(steers).toEqual(['第一条插话', '第二条插话'])
+
+    thinking('想一下', 0)
+    const steered = runtime.getSnapshot().timeline.filter((entry) => entry.kind === 'user' && entry.interrupted)
+    expect(steered.map((entry) => entry.text)).toEqual(['第一条插话', '第二条插话'])
 
     finish({ text: '完成' })
     await running
@@ -1299,5 +1301,19 @@ describe('halted turns', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('kernel warmup', () => {
+  it('把已保存的会话 id 交给内核，让预热恢复原会话', async () => {
+    const warmup = vi.fn(async (_sdkSessionId?: string | null) => undefined)
+    const kernel = { warmup, respond: async () => ({ text: 'ok' }) } as unknown as import('../src/main/agent-kernel').AgentKernel
+    const runtime = new AgentRuntime(new NoteStore(testRoot), undefined, () => {}, kernel)
+    runtime.restoreConversation({
+      id: 'saved', title: '已保存', createdAt: '', updatedAt: '', archivedAt: null, pinnedAt: null,
+      mode: 'dsh', taskStatus: 'idle', timeline: [], history: [], pendingMessages: [], sdkSessionId: 'sdk-old'
+    })
+    await runtime.warmup()
+    expect(warmup).toHaveBeenCalledWith('sdk-old')
   })
 })

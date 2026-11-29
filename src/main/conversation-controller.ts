@@ -35,7 +35,7 @@ export interface ConversationExport {
  *  — the panel saves on a debounce and must never fail loudly mid-typing. */
 /** 未归档会话上限：第 9 个不允许创建或恢复。 */
 const UNARCHIVED_LIMIT = 8
-const MAX_DRAFT_CHARS = 8_000
+const MAX_DRAFT_CHARS = 32_000
 
 export interface CompletedTurn {
   conversationId: string
@@ -69,8 +69,8 @@ function validateMessage(text: string, attachments: UserAttachment[]): string {
   }
   const clean = text.trim()
   const prompt = [clean, attachmentContext(attachments)].filter(Boolean).join('\n\n')
-  if (!prompt || prompt.length > 8_000) {
-    throw new ConversationStoreError('INVALID_INPUT', '消息不能为空，且单条消息最多 8000 字。')
+  if (!prompt || prompt.length > 32_000) {
+    throw new ConversationStoreError('INVALID_INPUT', '消息不能为空，且单条消息最多 32000 字。')
   }
   return clean
 }
@@ -303,7 +303,11 @@ export class ConversationController {
     this.pending.set(record.id, structuredClone(record.pendingMessages))
     this.library = state
     this.initialized = true
-    await this.ensureRuntime(record.id, record)
+    const runtime = await this.ensureRuntime(record.id, record)
+    // 预热内核：在这里就发起，不等窗口、托盘、快捷方式这些启动工作做完。
+    // 排在 index 的启动流程末尾时，引擎会被拖到启动后几十秒才起来。
+    // 失败静默，首条发送会重试并给出真实错误。
+    void runtime.warmup().catch(() => undefined)
     // A saved model profile is the launch configuration from here on. A fresh
     // (or freshly upgraded) install has none yet — materialize the launch
     // environment as one editable profile so the model menu has something to
@@ -593,6 +597,15 @@ export class ConversationController {
     }).catch((error: unknown) => this.onBackgroundError(error))
   }
 
+  /** 把一条系统消息写进当前会话并落盘：重启自检结果要能在对话里看到。 */
+  async appendSystemNotice(text: string): Promise<void> {
+    const id = this.activeId
+    if (!id) return
+    const runtime = await this.ensureRuntime(id)
+    runtime.appendSystemNotice(text)
+    await this.persistConversation(id)
+  }
+
   private emit(): void {
     // The publisher decides when to clone a snapshot (it coalesces streaming bursts),
     // so emitting is just a signal here.
@@ -746,7 +759,7 @@ export class ConversationController {
       const target = await this.store.getConversation(id)
       if (!target) throw new ConversationStoreError('NOT_FOUND', '这个对话可能已被删除或归档。回会话库看看，或新建一个。')
       const runtime = await this.ensureRuntime(id, target)
-      runtime.appendExternalMessage(stamped, clean.slice(0, 8_000))
+      runtime.appendExternalMessage(stamped, clean.slice(0, 32_000))
       await this.persistConversation(id)
     })
   }

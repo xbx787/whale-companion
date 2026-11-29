@@ -44,7 +44,7 @@ export function validateSideChatMessage(text: string, attachments: UserAttachmen
   if (typeof text !== 'string' || !validAttachmentList(attachments)) throw new Error('临时会话消息无效。')
   const clean = text.trim()
   const prompt = [clean, attachmentContext(attachments)].filter(Boolean).join('\n\n')
-  if (!prompt || prompt.length > 8_000) throw new Error('消息不能为空，且单条消息最多 8000 字。')
+  if (!prompt || prompt.length > 32_000) throw new Error('消息不能为空，且单条消息最多 32000 字。')
   const slash = parseAppSlashCommand(clean)
   if (slash || /^\/goal(?:\s|$)/iu.test(clean)) {
     if (attachments.length) throw new Error('应用命令不能附带文件。')

@@ -175,7 +175,7 @@ function caretOffset(root: HTMLDivElement): number {
 /** 纯文本 + 原子胶囊的输入框。textarea 不能局部加粗，这里用 contenteditable
  *  承载同一份 `draft` 字符串：文字是文本节点，会话引用是不可拆的 span。 */
 export const ComposerEditor = forwardRef(function ComposerEditor({
-  value, onChange, onKeyDown, onPaste, placeholder, height, maxLength = 8000,
+  value, onChange, onKeyDown, onPaste, placeholder, height, maxLength = 32000,
   ariaLabel, ariaControls, ariaExpanded, ariaActivedescendant
 }: ComposerEditorProps, ref: Ref<ComposerEditorHandle>) {
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -273,6 +273,13 @@ export const ComposerEditor = forwardRef(function ComposerEditor({
     onCompositionStart={() => { composingRef.current = true }}
     onCompositionEnd={() => { composingRef.current = false; sync() }}
     onKeyDown={(event) => {
+      // Ctrl/Cmd+Enter 是插话，优先级高于输入法：中文输入法组词时会把修饰键
+      // 吞掉，退化成一次普通回车，消息就变成排队发送了。先拦下交给外层。
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.shiftKey) {
+        event.preventDefault()
+        onKeyDown?.(event)
+        return
+      }
       if (event.nativeEvent.isComposing || event.keyCode === 229) return
       // Shift+Enter 是换行；单独 Enter 交给外层的发送逻辑。
       if (event.key === 'Enter' && event.shiftKey) {

@@ -80,7 +80,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         target: { type: 'string', description: '目标对话的 id 或唯一标题' },
-        message: { type: 'string', description: '要转达的正文，最多 8000 字' }
+        message: { type: 'string', description: '要转达的正文，最多 32000 字' }
       },
       required: ['target', 'message'],
       additionalProperties: false

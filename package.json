@@ -1,6 +1,6 @@
 {
   "name": "desktop-resident-agent",
-  "version": "0.0.172",
+  "version": "0.0.180",
   "private": true,
   "license": "MIT",
   "author": "DesktopPetProject",
@@ -111,7 +111,6 @@
           "**/*",
           "!**/.pnpm/@deepseek-ai+libreoffice-kit-*",
           "!**/.pnpm/@deepseek-ai+dsh-experiment*",
-          "!**/.pnpm/@anthropic-ai+sdk*",
           "!**/.pnpm/@google+genai*",
           "!**/.pnpm/openai@*",
           "!**/.pnpm/@deepseek-ai+dsh-web-frontend*",

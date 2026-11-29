@@ -11,10 +11,15 @@
 #>
 param(
   [string]$OldExe,
-  [string]$NewExe
+  [string]$NewExe,
+  [switch]$Verify,
+  [int]$VerifySeconds = 90
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
+# 从工具 shell 启动时可能继承 ELECTRON_RUN_AS_NODE，exe 会按 node 模式跑并
+# 拒绝 --quit（bad option: --quit），旧实例永远退不掉。
+Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 $processName = 'Whale Companion Preview'
 $root = Split-Path -Parent $PSScriptRoot
 $projectRoot = Split-Path -Parent (Split-Path -Parent $root)
@@ -80,6 +85,12 @@ while ($attempt -lt 3) {
   }
   if (-not $launched.HasExited) {
     Write-Log "ok pid=$($launched.Id) attempt=$attempt"
+    # 重启后必须自检：不带 -Verify 时也要能手动核对，带上了就等出 SELFTEST_OK。
+    if ($Verify) {
+      $verify = Join-Path $PSScriptRoot 'verify-self-test.ps1'
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $verify -WaitSeconds $VerifySeconds
+      exit $LASTEXITCODE
+    }
     exit 0
   }
   Write-Log "new instance exited early attempt=$attempt exit=$($launched.ExitCode)"

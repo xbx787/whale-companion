@@ -204,6 +204,11 @@ function Avatar() {
 
   useEffect(() => watchReducedMotion(setReducedMotion), []);
 
+  /** 状态点的命中矩形：主进程只把这些小点圈进人物窗口的形状，避免一整块
+   *  右上角盖住面板右下角的按钮。 */
+  const statusStripRef = useRef<HTMLSpanElement | null>(null);
+  const reportedDotShapes = useRef('');
+
   // One dot per conversation, in the same order as the chat's top tabs.
   // The current conversation is the slightly larger one. Finished dots are
   // news, not a permanent state: green/red survives only until that
@@ -230,6 +235,28 @@ function Avatar() {
   const dotConversations = orderStatusDots(statusConversations, openTabIds);
   /** 有紫色点（等待用户回应）时，浮动展开也强制保持展开，直到它消失。 */
   const hasWaiting = dotConversations.some((item) => taskDot(item.taskStatus)?.tone === 'waiting');
+  // 状态点位置随人物大小、点数和浮动动画变化；位置变了才上报，避免每次
+  // 流式渲染都发 IPC。
+  useLayoutEffect(() => {
+    const strip = statusStripRef.current;
+    if (!strip) return;
+    const frame = requestAnimationFrame(() => {
+      const rects = [...strip.querySelectorAll<HTMLElement>('.avatar-status-dot')].flatMap((dot) => {
+        const rect = dot.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return [];
+        return [{ x: Math.round(rect.left), y: Math.round(rect.top), width: Math.ceil(rect.width), height: Math.ceil(rect.height) }];
+      });
+      const key = JSON.stringify(rects);
+      if (key === reportedDotShapes.current) return;
+      reportedDotShapes.current = key;
+      try {
+        petBridge().setStatusDotShapes(rects);
+      } catch {
+        // 静态预览没有桥。
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [statusSlots, statusDotMode, dotsVisible, dotsLeaving, avatarSize, renderEpoch]);
   const prevWaiting = useRef(false);
   useEffect(() => {
     if (hasWaiting) {
@@ -711,7 +738,7 @@ function Avatar() {
       </button>
       {/* 状态条必须是舞台的直接子元素。放进按钮里会相对按钮（人物大小）
           定位，点会落到头发中间，而不是窗口右上角。 */}
-      {statusDotMode !== 'off' && (statusDotMode !== 'float' || dotsVisible || hasWaiting) && statusConversations.length > 0 && <span className="avatar-status-strip" aria-hidden="true">
+      {statusDotMode !== 'off' && (statusDotMode !== 'float' || dotsVisible || hasWaiting) && statusConversations.length > 0 && <span className="avatar-status-strip" aria-hidden="true" ref={statusStripRef}>
         <span className="avatar-status-dots">
           {Array.from({ length: statusSlots }, (_, index) => {
             // 半径随人物大小缩放：人物越大，弧线仍贴着头部。

@@ -95,7 +95,8 @@ export function workFacts(items: TimelineEntry[], nowMs: number, running: boolea
  *  clock but drops the action list. */
 export function workFactsParts(facts: WorkFacts, running: boolean): string[] {
   const parts: string[] = []
-  // 只留“共 N 项操作”：不再显示正在执行的具体动作，也不显示耗时。
+  // 状态词后面空两格由 CSS 控制；这里按时长、操作数排列。
+  if (facts.elapsedSeconds !== null && facts.elapsedSeconds > 0) parts.push(thinkingDurationText(facts.elapsedSeconds))
   if (facts.toolCount > 0) parts.push(`共 ${facts.toolCount} 项操作`)
   return parts
 }
@@ -104,6 +105,7 @@ export function workFactsParts(facts: WorkFacts, running: boolean): string[] {
  *  the screen-reader label, which cannot rely on a mouse. */
 export function workFactsText(facts: WorkFacts): string {
   const parts: string[] = []
+  if (facts.elapsedSeconds !== null && facts.elapsedSeconds > 0) parts.push(`用时 ${thinkingDurationText(facts.elapsedSeconds)}`)
   if (facts.thinkingSeconds > 0) parts.push(`思考 ${thinkingDurationText(facts.thinkingSeconds)}`)
   if (facts.toolCount > 0) parts.push(`${facts.toolCount} 项操作`, facts.toolSummary)
   return parts.join('，')

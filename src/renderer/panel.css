@@ -802,7 +802,7 @@ body.panel-placement-right .panel-bubble::after { display: none; }
 .panel-cluster-summary::-webkit-details-marker { display: none; }
 .panel-cluster-chevron { flex: none; width: 12px; height: 12px; fill: none; stroke: #90aad8; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s ease; }
 .panel-cluster[open] .panel-cluster-chevron { transform: rotate(90deg); }
-.panel-cluster-label { flex: none; color: #cddcf8; white-space: nowrap; }
+.panel-cluster-label { flex: none; margin-right: 2em; color: #cddcf8; white-space: nowrap; }
 .panel-cluster-facts { display: flex; flex: 1 1 auto; gap: 12px; min-width: 0; overflow: hidden; color: #7f93bd; font-size: var(--text-xs); }
 .panel-cluster-facts > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .panel-cluster-state { margin-left: auto; flex: none; display: grid; place-items: center; width: 17px; height: 17px; color: #9bd8ad; font-size: var(--glyph-sm); line-height: 1; }
@@ -1133,7 +1133,7 @@ img.panel-markdown-image { display: inline-block; vertical-align: top; width: ca
 .panel-suggestion-item .panel-suggestion-label { flex: none; max-width: 42%; overflow: hidden; font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
 .panel-suggestion-item small { flex: 1; min-width: 0; overflow: hidden; color: #adc1e5; font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
 .panel-composer-inputrow { position: relative; display: flex; flex: none; min-height: 0; padding-right: 23px; }
-.panel-composer textarea, .panel-composer .composer-editor { width: 100%; flex: none; min-width: 0; min-height: 0; max-height: 155px; padding: 2px 2px 2px 0; resize: none; overflow-y: auto; border: 0; outline: none; color: #f3f6ff; background: transparent; font-size: var(--text-md); line-height: 1.45; scrollbar-color: rgba(171, 201, 250, .62) transparent; scrollbar-width: auto; }
+.panel-composer textarea, .panel-composer .composer-editor { width: 100%; flex: none; min-width: 0; min-height: 0; max-height: 240px; padding: 2px 2px 2px 0; resize: none; overflow-y: auto; border: 0; outline: none; color: #f3f6ff; background: transparent; font-size: var(--text-md); line-height: 1.45; scrollbar-color: rgba(171, 201, 250, .62) transparent; scrollbar-width: auto; }
 .panel-composer .composer-editor { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 空输入框的提示不占正文：绝对定位覆盖，光标留在最左侧起点，而不是被
    推到提示文字末尾。 */

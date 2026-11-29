@@ -65,9 +65,14 @@ export function useComposerKeys({ setDismissedSuggestion, suggestionOpen, sugges
       })
       return
     }
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    // 合成事件偶尔丢修饰键（输入法、键盘布局），原生事件再兜一层：
+    // Ctrl/Cmd+Enter 必须稳定走插话，不能退化成普通发送。
+    const native = event.nativeEvent
+    const withModifier = event.ctrlKey || event.metaKey || native.ctrlKey || native.metaKey
+    // 组词中的普通回车留给输入法上屏；带修饰键的插话不受这个限制。
+    if (event.key === 'Enter' && !event.shiftKey && (withModifier || !native.isComposing)) {
       event.preventDefault()
-      void send(event.ctrlKey || event.metaKey ? 'steer' : 'queue')
+      void send(withModifier ? 'steer' : 'queue')
     }
   }, [suggestionOpen, suggestionItems, suggestionSelected, suggestionKey, acceptSuggestion, goalPrompting, editorRef, setDismissedSuggestion, setSuggestionSelected, send])
 

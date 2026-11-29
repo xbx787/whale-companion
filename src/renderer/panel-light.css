@@ -790,7 +790,7 @@ body.panel-theme-light .panel-cluster-summary:hover, body.panel-theme-light .pan
 body.panel-theme-light .panel-cluster-summary::-webkit-details-marker{ display: none; }
 body.panel-theme-light .panel-cluster-chevron{ flex: none; width: 12px; height: 12px; fill: none; stroke: #27416f; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s ease; }
 body.panel-theme-light .panel-cluster[open] .panel-cluster-chevron{ transform: rotate(90deg); }
-body.panel-theme-light .panel-cluster-label{ flex: none; color: #071632; white-space: nowrap; }
+body.panel-theme-light .panel-cluster-label{ flex: none; margin-right: 2em; color: #071632; white-space: nowrap; }
 body.panel-theme-light .panel-cluster-facts{ display: flex; flex: 1 1 auto; gap: 12px; min-width: 0; overflow: hidden; color: #425680; font-size: var(--text-xs); }
 body.panel-theme-light .panel-cluster-facts > span{ min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 body.panel-theme-light .panel-cluster-state{ margin-left: auto; flex: none; display: grid; place-items: center; width: 17px; height: 17px; color: #276439; font-size: var(--glyph-sm); line-height: 1; }
@@ -1121,7 +1121,7 @@ body.panel-theme-light .panel-suggestion-tag.is-command{ color: #9db9e9; backgro
 body.panel-theme-light .panel-suggestion-item .panel-suggestion-label{ flex: none; max-width: 42%; overflow: hidden; font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
 body.panel-theme-light .panel-suggestion-item small{ flex: 1; min-width: 0; overflow: hidden; color: #1a2e52; font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
 body.panel-theme-light .panel-composer-inputrow{ position: relative; display: flex; flex: none; min-height: 0; padding-right: 23px; }
-body.panel-theme-light .panel-composer textarea, body.panel-theme-light .panel-composer .composer-editor{ width: 100%; flex: none; min-width: 0; min-height: 0; max-height: 155px; padding: 2px 2px 2px 0; resize: none; overflow-y: auto; border: 0; outline: none; color: #00030c; background: transparent; font-size: var(--text-md); line-height: 1.45; scrollbar-color: rgba(5, 35, 84, 0.62) transparent; scrollbar-width: auto; }
+body.panel-theme-light .panel-composer textarea, body.panel-theme-light .panel-composer .composer-editor{ width: 100%; flex: none; min-width: 0; min-height: 0; max-height: 240px; padding: 2px 2px 2px 0; resize: none; overflow-y: auto; border: 0; outline: none; color: #00030c; background: transparent; font-size: var(--text-md); line-height: 1.45; scrollbar-color: rgba(5, 35, 84, 0.62) transparent; scrollbar-width: auto; }
 body.panel-theme-light .panel-composer .composer-editor{ white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 空输入框的提示不占正文：绝对定位覆盖，光标留在最左侧起点，而不是被
    推到提示文字末尾。 */

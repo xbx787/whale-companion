@@ -58,7 +58,7 @@ export const PET_MCP_TOOLS: PetMcpToolDefinition[] = [
       type: 'object',
       properties: {
         target: { type: 'string', description: '目标对话的 id 或唯一标题' },
-        message: { type: 'string', description: '要转达的正文，最多 8000 字' }
+        message: { type: 'string', description: '要转达的正文，最多 32000 字' }
       },
       required: ['target', 'message'],
       additionalProperties: false
@@ -689,7 +689,7 @@ export class PetMcpBridge {
       const message = text(args.message).trim()
       if (!target) return fail('缺少目标对话。')
       if (!message) return fail('消息不能为空。')
-      if (message.length > 8_000) return fail('消息超过 8000 字，请缩短。')
+      if (message.length > 32_000) return fail('消息超过 32000 字，请缩短。')
       // 一分钟窗口内每个发送方最多 10 条；双方各自受限，合计就是 20 条（10 轮）。
       const now = Date.now()
       const recent = (this.sendHistory.get(target) ?? []).filter((time) => now - time < 60_000)

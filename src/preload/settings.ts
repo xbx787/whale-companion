@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AgentCapabilities, ConversationSettings, ModelProfile, PhoneCandidate, PhoneLinkStatus, PhoneSession, UpdateStatus, VoiceJobProgress, VoiceModelStatus, VoiceSettingsPatch, VoiceSettingsPublic } from '../shared/contracts'
+import type { AgentCapabilities, ConversationSettings, ModelProfile, PhoneCandidate, PhoneLinkStatus, PhoneSession, ProcessSnapshot, UpdateStatus, VoiceJobProgress, VoiceModelStatus, VoiceSettingsPatch, VoiceSettingsPublic } from '../shared/contracts'
 import type { LibraryItem, LibraryKind, LibrarySnapshot } from '../shared/libraries'
 import type { MemoryItem } from '../main/memory-service'
 
@@ -86,6 +86,8 @@ export interface SettingsAPI {
   phoneDisconnect?(): Promise<void>
   phoneSessions?(): Promise<PhoneSession[]>
   phoneSetAutoConnect?(on: boolean): Promise<void>
+  /** 设置页「进程」：当前实例的 Electron 进程与引擎进程。 */
+  processes?(): Promise<ProcessSnapshot>
 }
 
 const api: SettingsAPI = {
@@ -151,7 +153,8 @@ const api: SettingsAPI = {
   phoneConnect: (host, password) => ipcRenderer.invoke('pet:phone:connect', host, password),
   phoneDisconnect: () => ipcRenderer.invoke('pet:phone:disconnect'),
   phoneSessions: () => ipcRenderer.invoke('pet:phone:sessions'),
-  phoneSetAutoConnect: (on) => ipcRenderer.invoke('pet:phone:auto-connect', on)
+  phoneSetAutoConnect: (on) => ipcRenderer.invoke('pet:phone:auto-connect', on),
+  processes: () => ipcRenderer.invoke('pet:processes')
 }
 
 // 与 pet preload 相同：字号档只写 <html data-ui-size>，CSS 自己派生。

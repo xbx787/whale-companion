@@ -12,6 +12,7 @@ import { ConversationStore, isModelProfile, MAX_BATCH_CONVERSATIONS } from './co
 import { electronSecretCodec, publicSettings, publicSnapshot, SecretProtectionUnavailableError } from './secret-storage'
 import { DEEPSEEK_ANTHROPIC_BASE_URL, DEEPSEEK_DEFAULT_MODEL } from './deepseek-endpoint'
 import { APP_SLASH_COMMANDS, parseAppSlashCommand } from './app-commands'
+import { hasRestartTarget, parseRestartVersion } from './restart-args'
 import { loadWindowsMcpConfig } from './mcp-config'
 import { setPersonaDirectory } from './persona'
 import { seedMemoryDocument } from './memory-document'
@@ -53,6 +54,7 @@ import { registerConversationControlIpc } from './ipc-conversation-control'
 import { registerConversationsIpc } from './ipc-conversations'
 import { registerShellIpc } from './ipc-shell'
 import { registerMiscIpc } from './ipc-misc'
+import { registerProcessesIpc } from './ipc-processes'
 import { registerWindowStateIpc } from './ipc-window-state'
 import {
   AVATAR_BOTTOM_SLACK, AVATAR_RIGHT_SLACK, AVATAR_VISIBLE_BOX, AVATAR_WINDOW_WIDTH, AVATAR_WINDOW_HEIGHT,
@@ -367,6 +369,8 @@ let currentAvatarSize: AvatarSize = 'small'
 /** 渲染器上报的可见人物矩形，按右/下偏移保存——窗口缩放时命中形状跟着
  *  右下角走，不会在拖动过程中错位。 */
 let avatarBox: { right: number; bottom: number; width: number; height: number } | undefined
+/** 渲染层上报的状态点矩形（窗口局部坐标）；没上报时退回右上角大块。 */
+let statusDotShapes: Electron.Rectangle[] = []
 let dragOrigin: { cursor: Electron.Point; bounds: Electron.Rectangle; content: { width: number; height: number } } | undefined
 let avatarDragging = false
 let shapeShrinkTimer: NodeJS.Timeout | undefined
@@ -399,13 +403,25 @@ function avatarRegion(size: { width: number; height: number }): Electron.Rectang
   return { x: size.width - 168, y: size.height - 186, width: 160, height: 180 }
 }
 
-/** 状态点拱在人物可见矩形右上角之外；形状要把右上角一起圈进来，
- *  否则拖动后重算形状会把弧线裁成一条竖线。 */
+/** 状态点拱在人物可见矩形右上角之外；形状要把这些点圈进来，否则
+ *  setShape 会把弧线裁成一条竖线。只圈点本身，不圈整个右上角：
+ *  整块 104×104 会在面板打开时盖住面板右下角的按钮。 */
 function avatarShape(size: { width: number; height: number }): Electron.Rectangle[] {
-  return [
-    avatarRegion(size),
-    { x: Math.max(0, size.width - 104), y: 0, width: Math.min(104, size.width), height: 104 }
-  ]
+  const rects: Electron.Rectangle[] = [avatarRegion(size)]
+  const dots = statusDotShapes
+    .map((rect) => {
+      const x = Math.max(0, Math.min(size.width - 1, Math.round(rect.x)))
+      const y = Math.max(0, Math.min(size.height - 1, Math.round(rect.y)))
+      return {
+        x,
+        y,
+        width: Math.max(0, Math.min(Math.round(rect.width), size.width - x)),
+        height: Math.max(0, Math.min(Math.round(rect.height), size.height - y))
+      }
+    })
+    .filter((rect) => rect.width > 0 && rect.height > 0)
+  if (dots.length) return [...rects, ...dots]
+  return [...rects, { x: Math.max(0, size.width - 104), y: 0, width: Math.min(104, size.width), height: 104 }]
 }
 
 /** 人物可见区的中心点（屏幕坐标）；渲染器还没上报时退回头像窗口中心。 */
@@ -480,10 +496,10 @@ function applyPointerShape(): void {
     : null
   if (panel) {
     const cut = { x: panel.x - bounds.x, y: panel.y - bounds.y, width: panel.width, height: panel.height }
-    // 只裁人物矩形。右上角的状态点区域要原样保留：面板底边稍微压到点区时，
-    // 一起裁会把最上面那个点切掉一块，看起来像被窗口挡住。
-    const [avatarRect, dotsRect] = shapes
-    shapes = dotsRect ? [...subtractRect(avatarRect, cut), dotsRect] : subtractRect(avatarRect, cut)
+    // 只裁人物本体。状态点是小矩形，留着不裁：点比按钮小得多，不会挡
+    // 整个按钮，裁掉反而会让点缺一块。
+    const [avatarRect, ...dotRects] = shapes
+    shapes = avatarRect ? [...subtractRect(avatarRect, cut), ...dotRects] : shapes
   }
   win.setShape(shapes.length ? shapes : [{ x: 0, y: 0, width: 1, height: 1 }])
 }
@@ -728,6 +744,18 @@ function logRestart(message: string): void {
     appendFileSync(path.join(dataRoot, 'restart.log'), `${new Date().toISOString()} ${message}\n`)
   } catch {
     // 日志写不进去不影响重启本身。
+  }
+}
+
+/** 换版没成时必须让人看见：只在日志里留一行，表现就是“打了新包却还在旧版本”。 */
+function warnRestartTarget(message: string): void {
+  logRestart(`restart target failed: ${message}`)
+  try {
+    if (Notification.isSupported()) {
+      new Notification({ title: '切换版本失败', body: `${message}，仍在当前版本运行。` }).show()
+    }
+  } catch {
+    // 通知不可用不影响主流程，日志里已有记录。
   }
 }
 
@@ -985,6 +1013,7 @@ const dshBin = (() => {
   const candidates = [
     override,
     app.isPackaged ? path.join(process.resourcesPath, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js') : '',
+    path.join(projectRoot, 'reference', 'dsh-runtime', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'),
     path.join(projectRoot, 'reference', 'dsh-poc-pnpm', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
   ].filter((value): value is string => Boolean(value))
   return candidates.find((value) => existsSync(value)) ?? null
@@ -1401,10 +1430,12 @@ function createAvatarWindow(): BrowserWindow {
           : bounds.y - (stageBounds.height - bounds.height)
       }
     }
+    // 拖动中面板和余额卡要跟着人物走：按住面板拖时移动的是人物窗口，
+    // 这里跳过同步就会让面板留在原地，看起来像人物跑了、面板没动。
     syncPanelBounds()
     syncBalancePosition()
   })
-  win.on('resize', () => { syncPanelBounds(); syncBalancePosition() })
+  win.on('resize', () => { if (!avatarDragging) { syncPanelBounds(); syncBalancePosition() } })
   win.on('closed', () => {
     if (shapeShrinkTimer) clearTimeout(shapeShrinkTimer)
     shapeShrinkTimer = undefined
@@ -2388,7 +2419,13 @@ async function adoptVersion(executable: string): Promise<void> {
 
 async function restartWhenIdle(version: string, excludeConversationId?: string, beforeQuit?: () => void): Promise<RestartOutcome> {
   if (adoptedRestartTimer) clearInterval(adoptedRestartTimer)
-  const executable = resolveLaunchTarget(version)
+  // 指定了版本就只认这个版本：resolveLaunchTarget 找不到时会退回“最新一版”，
+  // 那等于把换版请求静默降级成别的版本，比直接失败更难查。
+  const executable = path.join(dataProjectRoot, 'release', `whale-companion-v${version}`, 'win-unpacked', 'Whale Companion Preview.exe')
+  if (!existsSync(executable)) {
+    warnRestartTarget(`找不到版本 ${version}：${executable}`)
+    return 'cancelled'
+  }
   const decision = await decideRestart(excludeConversationId)
   if (decision === 'cancel') return 'cancelled'
   beforeQuit?.()
@@ -2672,6 +2709,20 @@ function buildWindowStateIpcDeps() {
 }
 export type WindowStateIpcDeps = ReturnType<typeof buildWindowStateIpcDeps>
 
+/** 设置页「进程」的依赖：窗口 PID 与引擎 PID 都从当前实例取。 */
+function buildProcessesIpcDeps() {
+  return {
+    trusted,
+    get avatarWindow() { return avatarWindow },
+    get panelWindow() { return panelWindow },
+    get settingsWindow() { return settingsWindow },
+    get onboardingWindow() { return onboardingWindow },
+    get balanceWindow() { return balanceWindow },
+    kernelPid: () => activeController().displayedRuntime()?.kernelPid()
+  }
+}
+export type ProcessesIpcDeps = ReturnType<typeof buildProcessesIpcDeps>
+
 function registerIpc(): void {
   const resolveAttachments = async (items: UserAttachment[]): Promise<UserAttachment[]> => {
     const resolved = await Promise.all(items.map(async (item) => {
@@ -2702,6 +2753,19 @@ function registerIpc(): void {
   registerPanelIpc(buildPanelIpcDeps())
   registerBalanceIpc(buildBalanceIpcDeps())
   registerWindowStateIpc(buildWindowStateIpcDeps())
+  registerProcessesIpc(buildProcessesIpcDeps())
+  ipcMain.on('pet:set-status-dot-shapes', (event, rects: unknown) => {
+    if (!trusted(event) || !Array.isArray(rects)) return
+    statusDotShapes = rects.slice(0, 12).flatMap((item) => {
+      if (!item || typeof item !== 'object') return []
+      const { x, y, width, height } = item as Record<string, unknown>
+      if (![x, y, width, height].every((value) => typeof value === 'number' && Number.isFinite(value))) return []
+      const rect = { x: x as number, y: y as number, width: width as number, height: height as number }
+      if (rect.width <= 0 || rect.height <= 0 || rect.width > 400 || rect.height > 400) return []
+      return [rect]
+    })
+    applyPointerShape()
+  })
   ipcMain.on('pet:resize-ghost', (event, pos: unknown) => {
     if (!trusted(event)) return
     if (pos === null) {
@@ -2797,16 +2861,15 @@ app.on('second-instance', (_event, commandLine) => {
   }
   // 由旧实例自己切版本：app.relaunch 指向目标版本，看门狗负责旧进程退出后
   // 拉起新版本，不靠外部脚本猜单实例锁什么时候释放。
-  const restartToIndex = commandLine.findIndex((arg) => arg === '--restart-to' || arg.startsWith('--restart-to='))
-  if (restartToIndex >= 0) {
-    const raw = commandLine[restartToIndex]
-    const version = raw.includes('=') ? raw.slice(raw.indexOf('=') + 1) : commandLine[restartToIndex + 1]
-    if (version && /^\d+\.\d+\.\d+$/.test(version)) {
+  if (hasRestartTarget(commandLine)) {
+    const version = parseRestartVersion(commandLine)
+    if (version) {
       logRestart(`second-instance restart-to ${version} pid=${process.pid}`)
       void restartWhenIdle(version)
     } else {
-      logRestart(`second-instance restart-to invalid: ${version ?? ''}`)
-      void requestRestart()
+      // 以前这里退回 requestRestart()：原地把同一个旧版本再拉一遍，看起来像重启成功，
+      // 新包却永远不生效。现在明确报错，不再假装切过去了。
+      warnRestartTarget(`第二实例的 --restart-to 没带版本号：${commandLine.join(' ')}`)
     }
     return
   }
@@ -2836,7 +2899,9 @@ if (ownsSingleInstance) void app.whenReady().then(async () => {
   }
   await activeController().initialize()
   // 预热内核：DSH 子进程和 ACP 握手在启动阶段做完，第一次发言不用等冷启动。
-  void activeController().warmup().catch(() => undefined)
+  void activeController().warmup().catch((error: unknown) => {
+    console.error('[warmup] DSH 预热失败:', error)
+  })
   inboxWatcher = new InboxWatcher(path.join(dataRoot, 'inbox'), activeController())
   inboxWatcher.start()
   const initialSettings = (await activeController().getLibraryState()).settings
@@ -2936,6 +3001,17 @@ if (ownsSingleInstance) void app.whenReady().then(async () => {
           }
         })
         console.log(`Self-test ${result.ok ? 'passed' : 'failed'} (${result.version})`)
+        // 日常重启的自检结果要发到当前对话里，不能只写 latest.json 让人去翻文件。
+        // 打包冒烟用的 --self-test 不写，避免污染用户会话。
+        if (!process.argv.includes('--self-test')) {
+          const failed = result.checks.filter((check) => !check.ok).map((check) => check.id)
+          const summary = result.ok
+            ? `重启自检通过：${result.version}，${result.checks.map((check) => `${check.id} 通过`).join('、')}。`
+            : `重启自检失败：${result.version}，${failed.length ? failed.join('、') : '未知项'}。`
+          void activeController().appendSystemNotice(summary).catch((error: unknown) => {
+            console.error('Self-test notice failed:', error)
+          })
+        }
         if (process.argv.includes('--self-test-exit')) app.quit()
       })()
     }, 3_000)

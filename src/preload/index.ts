@@ -174,6 +174,7 @@ const api: PetAPI = {
     return () => ipcRenderer.removeListener('pet:avatar:farewell', listener)
   },
   setAvatarBox: (box) => ipcRenderer.invoke('pet:set-avatar-box', box),
+  setStatusDotShapes: (rects) => ipcRenderer.send('pet:set-status-dot-shapes', rects),
   setModelMode: (mode) => ipcRenderer.invoke('pet:set-model-mode', mode),
   setEffort: (level) => ipcRenderer.invoke('pet:set-effort', level),
   setSampling: (temperature, topP) => ipcRenderer.invoke('pet:set-sampling', temperature, topP),

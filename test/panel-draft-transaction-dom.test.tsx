@@ -49,6 +49,10 @@ function enter(editor: HTMLElement): void {
   editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
 }
 
+function ctrlEnter(editor: HTMLElement): void {
+  editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }))
+}
+
 function drop(host: HTMLElement, name: string): void {
   const event = new Event('drop', { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'dataTransfer', { value: { files: [new File(['hello'], name)], types: ['Files'] } })
@@ -111,6 +115,15 @@ describe('composer submissions stay with their conversation', () => {
     await act(async () => click(host.querySelector(`[data-tab-id="${id}"]`)!))
     await render(id)
   }
+
+  it('Ctrl+Enter 走插话，Enter 走排队', async () => {
+    await render('a')
+    const editor = await openComposer()
+    await act(async () => type(editor, '插一句'))
+    await act(async () => ctrlEnter(editor))
+    expect(sendMessage).toHaveBeenCalledWith('插一句', [], 'steer', 'a')
+    await act(async () => pending.resolve())
+  })
 
   it('restores a failed send and later text/files only in its original conversation', async () => {
     await render('a')

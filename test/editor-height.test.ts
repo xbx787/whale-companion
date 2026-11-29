@@ -12,7 +12,7 @@ describe('clampEditorHeight', () => {
     expect(clampEditorHeight(-5)).toBe(EDITOR_ONE_LINE)
   })
 
-  it('passes sane heights through and caps at eight lines', () => {
+  it('passes sane heights through and caps at twelve lines', () => {
     expect(clampEditorHeight(EDITOR_ONE_LINE)).toBe(EDITOR_ONE_LINE)
     expect(clampEditorHeight(88)).toBe(88)
     expect(clampEditorHeight(1000)).toBe(EDITOR_MAX_HEIGHT)
@@ -20,11 +20,11 @@ describe('clampEditorHeight', () => {
 
   it('scales the one-line floor with the actual type size', () => {
     const large = editorHeightBounds({ lineHeight: '26px', paddingTop: '2px', paddingBottom: '2px' })
-    expect(large).toEqual({ min: 30, max: 212 })
+    expect(large).toEqual({ min: 30, max: 316 })
     // A zero measurement at the large scale must still leave room for the
     // placeholder's full line, not the 13px fallback.
     expect(clampEditorHeight(0, large)).toBe(30)
-    expect(clampEditorHeight(400, large)).toBe(212)
+    expect(clampEditorHeight(400, large)).toBe(316)
   })
 
   it('falls back to the 13px metrics when no computed value is available', () => {

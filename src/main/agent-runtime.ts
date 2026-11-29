@@ -128,9 +128,10 @@ export class AgentRuntime {
   private pendingGoalContinuation = false
   /** 插队发送用：DSH 没有原生 steer，只能打断当前回合，队列里的消息随后接上。 */
   private steerInterruptPending = false
-  /** 插队消息先压着，等下一次思考开始时再贴到时间线。 */
-  private deferredSteer?: { text: string; attachments: UserAttachment[]; sender?: TimelineEntry['sender'] }
-  /** 正在等回显的插话：同一会话同时只允许一条，避免覆盖上一条。 */
+  /** 插队消息先压着，等下一次思考开始时再贴到时间线。允许多条依次排队：
+   *  一条插话没贴出来之前不能再插，会让 Ctrl+Enter 时灵时不灵。 */
+  private deferredSteers: Array<{ text: string; attachments: UserAttachment[]; sender?: TimelineEntry['sender'] }> = []
+  /** 最近一条插话的回显凭据，只用于结束“正在插话”的显示，不阻塞下一条。 */
   private pendingSteer?: { text: string; messageId?: string; startedAt: string }
   /** The controller's own goal-clear path (interrupt + /goal clear turn). */
   private goalClearHandler?: () => void
@@ -326,6 +327,11 @@ export class AgentRuntime {
     const pid = (this.dshKernel as { runtimePid?: () => number | undefined } | undefined)?.runtimePid?.()
     if (!command || !pid) return false
     return killToolProcess(pid, command)
+  }
+
+  /** 当前 DSH 内核进程的 PID；引擎未启动时为空。设置页的进程列表用它标注。 */
+  kernelPid(): number | undefined {
+    return (this.dshKernel as { runtimePid?: () => number | undefined } | undefined)?.runtimePid?.()
   }
 
   /** Forwards the panel's allow/deny to the model that parked the call. */
@@ -677,22 +683,21 @@ export class AgentRuntime {
     return this.isBusy() || Boolean(this.state.contextCompacting)
   }
 
+  /** 启动自检结果要出现在对话里，不能只写 latest.json 让人去翻文件。 */
+  appendSystemNotice(text: string): void {
+    this.addSystem(text, 'success', undefined, '启动自检')
+  }
+
   /** Adds guidance to the active SDK turn at its next native execution boundary. */
   async steerMessage(rawText: string, attachments: UserAttachment[] = [], sessionContext = '',
     sender?: TimelineEntry['sender']): Promise<boolean> {
     if (!this.isBusy() || this.state.mode !== 'dsh') return false
-    // 一次只允许一条待确认的插话。但回显可能一直不来（或 id 对不上），
-    // 不能让一次插话把整轮锁死：消息已经贴回时间线，或等满 20 秒，就放行。
-    if (this.pendingSteer) {
-      if (Date.now() - Date.parse(this.pendingSteer.startedAt) < 20_000) return false
-      this.pendingSteer = undefined
-    }
     const generation = this.generation
     if (!validAttachmentList(attachments)) return false
     const text = rawText.trim()
     const context = attachmentContext(attachments)
     const prompt = [text, context].filter(Boolean).join('\n\n')
-    if (!prompt || prompt.length > 8_000) return false
+    if (!prompt || prompt.length > 32_000) return false
     const model = this.model as (ModelClient & {
       steer?: (text: string) => Promise<boolean | { accepted: boolean; messageId?: string; idle?: boolean }> | boolean | { accepted: boolean; messageId?: string; idle?: boolean }
     }) | undefined
@@ -721,7 +726,7 @@ export class AgentRuntime {
     this.history.push({ role: 'user', content: prompt, ...(sessionContext ? { sessionContext } : {}) })
     // 插队消息先压着：等模型下一次思考开始时再贴到时间线，视觉上就是
     // “用户说完，第二条思考马上接上”。投递本身仍然是即时的。
-    this.deferredSteer = { text, attachments, ...(sender ? { sender } : {}) }
+    this.deferredSteers.push({ text, attachments, ...(sender ? { sender } : {}) })
     // 消息已投递给模型、还没轮到显示：队列区先挂一条“正在插话”。
     const startedAt = new Date().toISOString()
     this.pendingSteer = {
@@ -743,18 +748,18 @@ export class AgentRuntime {
     this.emit()
   }
 
-  /** 把压着的插队消息贴回时间线（在下一段思考开始之前）。 */
+  /** 把压着的插队消息按顺序贴回时间线（在下一段思考开始之前）。 */
   private flushDeferredSteer(): void {
-    const pending = this.deferredSteer
-    if (!pending) return
-    this.deferredSteer = undefined
-    // 已经贴回时间线，说明这一句真的进了回合：可以接受下一次插话了。
+    const pending = this.deferredSteers
+    if (!pending.length) return
+    this.deferredSteers = []
     this.pendingSteer = undefined
     this.state.steering = undefined
-    const { text, attachments, sender } = pending
-    const steered = this.add('user', attachments.length ? `${text || '请阅读附件并帮助我。'}\n附件：${attachments.map(({ name }) => name).join('、')}` : text, messageImages(attachments), sender)
-    steered.interrupted = true
-    this.markTimelineDirty(steered)
+    for (const { text, attachments, sender } of pending) {
+      const steered = this.add('user', attachments.length ? `${text || '请阅读附件并帮助我。'}\n附件：${attachments.map(({ name }) => name).join('、')}` : text, messageImages(attachments), sender)
+      steered.interrupted = true
+      this.markTimelineDirty(steered)
+    }
   }
 
   /** DSH 内核没有“往当前任务里注入一句话”的能力，插队只能取消这一轮：
@@ -913,10 +918,11 @@ export class AgentRuntime {
     }
   }
 
-  /** 启动时预热内核：把 DSH 子进程拉起来，第一次发言不用再等冷启动。 */
+  /** 启动时预热内核：把 DSH 子进程拉起来，第一次发言不用再等冷启动。
+   *  带上已保存的会话 id，预热阶段就 resume 原会话，而不是新建一个空的。 */
   async warmup(): Promise<void> {
-    const kernel = this.dshKernel as { warmup?: () => Promise<void> } | undefined
-    await kernel?.warmup?.()
+    const kernel = this.dshKernel as { warmup?: (sdkSessionId?: string | null) => Promise<void> } | undefined
+    await kernel?.warmup?.(this.sdkSessionId)
   }
 
   async sendMessage(rawText: string, attachments: UserAttachment[] = [], sessionContext = '', displayText?: string, hiddenUser = false, divider = false,
@@ -938,8 +944,8 @@ export class AgentRuntime {
       if (localGoal === 'handled') return
       if (localGoal) prompt = [localGoal, context].filter(Boolean).join('\n\n')
     }
-    if (prompt.length > 8_000) {
-      this.addSystem('单条消息目前最多 8000 字。', 'error')
+    if (prompt.length > 32_000) {
+      this.addSystem('单条消息目前最多 32000 字。', 'error')
       return
     }
     if (this.isRunning()) {
@@ -1083,7 +1089,7 @@ export class AgentRuntime {
           thinkingEntryId = undefined
         }
         if (!thinkingEntryId) {
-          if (this.deferredSteer) this.flushDeferredSteer()
+          if (this.deferredSteers.length) this.flushDeferredSteer()
           this.closeThinkingEntries()
           thinkingEntryId = crypto.randomUUID()
           // 第一段思考从回合开始（还在“正在理解你的需求”那一刻）算起，
@@ -1811,7 +1817,7 @@ export class AgentRuntime {
    *  model turn. It is a visible notice, not part of the dialogue history. */
   appendExternalMessage(from: TimelineEntry['sender'], text: string): void {
     if (!text.trim()) return
-    this.add('user', text.trim().slice(0, 8_000), undefined, from, undefined, true)
+    this.add('user', text.trim().slice(0, 32_000), undefined, from, undefined, true)
   }
 
   /** Records that an entry changed since the last publisher take; the id-keyed

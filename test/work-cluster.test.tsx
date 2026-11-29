@@ -35,12 +35,12 @@ describe('workFacts', () => {
     expect(facts.toolCount).toBe(3)
     expect(facts.thinkingSeconds).toBe(12)
     expect(facts.elapsedSeconds).toBe(26)
-    expect(workFactsText(facts)).toBe('思考 00:12，3 项操作，执行命令 ×2、读取 ×1')
+    expect(workFactsText(facts)).toBe('用时 00:26，思考 00:12，3 项操作，执行命令 ×2、读取 ×1')
   })
 
   it('runs the clock from the start while the stretch is still going', () => {
     const facts = workFacts([thought('t1', 0, 3), tool('x1', 'Bash', 3, 'running')], start + 9_000, true)
-    expect(workFactsText(facts)).toBe('思考 00:03，1 项操作，执行命令 ×1')
+    expect(workFactsText(facts)).toBe('用时 00:09，思考 00:03，1 项操作，执行命令 ×1')
   })
 
   it('names the tail of a long tool list by category', () => {
@@ -56,10 +56,10 @@ describe('WorkCluster', () => {
   it('shows the folded summary header with the facts, and no restated request', () => {
     const items = [thought('t1', 0, 12), tool('x1', 'Bash', 12)]
     const html = render(<WorkCluster items={items} running={false} renderEntry={entry} />)
-    // 行上只留操作数，不再有动作和耗时。
+    // 行上显示时长和操作数，不再有动作明细。
     expect(html).not.toContain('<span>思考 00:12</span>')
     expect(html).toContain('共 1 项操作')
-    expect(html).not.toContain('<span>00:12</span>')
+    expect(html).toContain('<span>00:12</span>')
     // A finished work stretch keeps its own label; the outer fold is the
     // thinking-chain row.
     expect(html).toContain('已工作')

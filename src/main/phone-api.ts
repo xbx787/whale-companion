@@ -167,8 +167,8 @@ export async function startPhoneApi(options: PhoneApiOptions): Promise<PhoneApiH
         sendJson(response, 400, { error: '需要 id 和 text。' })
         return
       }
-      if (clean.length > 8_000) {
-        sendJson(response, 400, { error: '单条消息最多 8000 字。' })
+      if (clean.length > 32_000) {
+        sendJson(response, 400, { error: '单条消息最多 32000 字。' })
         return
       }
       const controller = options.controller()

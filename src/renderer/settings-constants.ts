@@ -33,6 +33,7 @@ const BASE_SETTINGS_TABS = [
   { id: 'appearance', label: '界面' },
   { id: 'libraries', label: '插件库' },
   { id: 'phone', label: 'DSH Go 连接' },
+  { id: 'processes', label: '进程' },
   { id: 'about', label: '关于' }
 ] as const
 
@@ -78,7 +79,8 @@ export const SETTINGS_GROUPS: ReadonlyArray<SettingsGroup> = [
     id: 'system', label: '系统', icon: 'gear',
     items: [
       { id: 'libraries', label: '插件库', icon: 'puzzle' },
-      { id: 'phone', label: 'DSH Go 连接', icon: 'phone' }
+      { id: 'phone', label: 'DSH Go 连接', icon: 'phone' },
+      { id: 'processes', label: '进程', icon: 'activity' }
     ]
   },
   {

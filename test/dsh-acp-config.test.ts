@@ -36,9 +36,16 @@ class FakeRuntime {
   setSystemPrompt(): void {}
   permissionModes: string[] = []
   setPermissionMode(mode: string): void { this.permissionModes.push(mode) }
-  async start(): Promise<void> {}
-  async newSession(): Promise<{ sessionId: string }> { return { sessionId: 'session-1' } }
-  async resumeSession(sessionId: string): Promise<{ sessionId: string }> { return { sessionId } }
+  async start(): Promise<void> { this.starts += 1 }
+  async newSession(): Promise<{ sessionId: string }> { this.newSessions += 1; return { sessionId: 'session-1' } }
+  async resumeSession(sessionId: string): Promise<{ sessionId: string }> {
+    this.resumes += 1
+    return { sessionId }
+  }
+  /** 预热与会话恢复的计数：预热必须 resume，不能新建空会话。 */
+  starts = 0
+  newSessions = 0
+  resumes = 0
   prompts: Array<{ sessionId: string; blocks: Array<{ type: string; text?: string }> }> = []
   promptScript: Array<() => void> = []
   private listeners = new Set<(notification: unknown) => void>()
@@ -236,5 +243,36 @@ describe('DSH ACP 会话模型设置', () => {
     })
     await expect(client.getContextUsage()).resolves.toMatchObject({ usedTokens: 12_000 })
     expect(runtime.usageCalls).toBe(2)
+  })
+})
+
+describe('DSH ACP 预热', () => {
+  it('传入已保存的会话 id 时预热恢复原会话，首条发送也沿用它', async () => {
+    const { client, runtime } = await create()
+    await client.warmup('sdk-old')
+    expect(runtime.resumes).toBe(1)
+    expect(runtime.newSessions).toBe(0)
+
+    const reply = await client.respond([{ role: 'user', content: '你好' }], new AbortController().signal)
+    expect(reply.sdkSessionId).toBe('sdk-old')
+    expect(runtime.newSessions).toBe(0)
+  })
+
+  it('没有已保存会话时预热才新建一个', async () => {
+    const { client, runtime } = await create()
+    await client.warmup(null)
+    expect(runtime.newSessions).toBe(1)
+    expect(runtime.resumes).toBe(0)
+  })
+
+  it('预热和首条发送同时进来时只建一个会话', async () => {
+    const { client, runtime } = await create()
+    const [reply] = await Promise.all([
+      client.respond([{ role: 'user', content: '你好' }], new AbortController().signal, undefined, 'sdk-old'),
+      client.warmup('sdk-old')
+    ])
+    expect(reply.sdkSessionId).toBe('sdk-old')
+    expect(runtime.resumes).toBe(1)
+    expect(runtime.newSessions).toBe(0)
   })
 })

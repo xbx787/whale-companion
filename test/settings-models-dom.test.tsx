@@ -98,6 +98,6 @@ describe('settings model profiles', () => {
     const chips = [...container!.querySelectorAll<HTMLButtonElement>('.settings-model-discovered button')]
     expect(chips.map((chip) => chip.textContent)).toEqual(['deepseek-reasoner'])
     await act(async () => chips[0].click())
-    expect(container!.querySelector<HTMLSelectElement>('.settings-model-form select')?.value).toBe('deepseek-reasoner')
+    expect(container!.querySelector<HTMLInputElement>('.settings-model-combobox input')?.value).toBe('deepseek-reasoner')
   })
 })

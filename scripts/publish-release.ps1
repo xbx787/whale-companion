@@ -1,68 +1,50 @@
-param([Parameter(Mandatory=$true)][string]$Version)
+param(
+  [string]$Version = '',
+  [string]$Notes = '',
+  [switch]$Draft,
+  [switch]$AllowDirty
+)
 
+# 把 release 目录里的安装包和免安装绿色版一起发到 GitHub Releases。
+# 用法：pwsh scripts/publish-release.ps1 -Version 0.0.179
+# 前置：gh 已登录（gh auth status），release 目录里已有 Setup exe 和 portable.7z。
 $ErrorActionPreference = 'Stop'
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
-$root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-Set-Location -LiteralPath $root
-$tag = "v$Version"
-$name = "whale-companion-$tag"
-$releaseDir = Join-Path $root (Join-Path 'release' $name)
-$zip = Join-Path $root (Join-Path 'release' "$name-win-x64.zip")
-$sum = Join-Path $root (Join-Path 'release' "$name.sha256.txt")
-$notes = Join-Path $releaseDir 'RELEASE_NOTES.md'
-foreach ($file in @($zip, $sum, $notes)) { if (-not (Test-Path -LiteralPath $file)) { throw "Release file missing: $file" } }
-$localVersion = (& node -p "require('./package.json').version").Trim()
-if ($LASTEXITCODE -ne 0 -or $localVersion -ne $Version) { throw 'Package version does not match release.' }
-$dirty = & git status --porcelain
-if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Working tree must be clean before publishing.' }
-$head = (& git rev-parse HEAD).Trim()
-$tagHead = (& git rev-list -n 1 $tag).Trim()
-if ($LASTEXITCODE -ne 0 -or $head -ne $tagHead) { throw 'Release tag must point to HEAD.' }
-$expected = (Get-Content -LiteralPath $sum -TotalCount 1).Split(' ')[0]
-# Get-FileHash can be unavailable when PowerShell 7's module path shadows the
-# 5.1 utility modules; the .NET hash has no such dependency.
-$sha256 = [System.Security.Cryptography.SHA256]::Create()
-try {
-  $stream = [IO.File]::OpenRead($zip)
-  try { $actual = [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
-  finally { $stream.Dispose() }
-} finally { $sha256.Dispose() }
-if ($actual -ne $expected) { throw 'Archive checksum mismatch.' }
-$repository = & gh repo view --json nameWithOwner | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0) { throw 'GitHub repository lookup failed.' }
-& git push origin HEAD:master
-if ($LASTEXITCODE -ne 0) { throw 'Branch push failed.' }
-& git push origin $tag
-if ($LASTEXITCODE -ne 0) { throw 'Tag push failed.' }
-$previousErrorActionPreference = $ErrorActionPreference
-try {
-  # Windows PowerShell can turn gh's "release not found" stderr into a terminating error.
-  $ErrorActionPreference = 'Continue'
-  $releaseLookup = @(& gh release view $tag --json tagName 2>&1)
-  $releaseLookupExitCode = $LASTEXITCODE
-} finally {
-  $ErrorActionPreference = $previousErrorActionPreference
+$projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+Set-Location -LiteralPath $projectRoot
+
+if (-not $Version) {
+  $Version = (& node -p "require('./package.json').version").Trim()
 }
-if ($releaseLookupExitCode -ne 0 -and (@($releaseLookup) -join "`n") -notmatch '(?i)\brelease not found\b') {
-  throw 'GitHub Release lookup failed.'
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "版本号不合法：$Version" }
+
+$releaseDir = Join-Path 'D:\DesktopPetProject\release' "whale-companion-v$Version"
+if (-not (Test-Path -LiteralPath $releaseDir)) { throw "发布目录不存在：$releaseDir" }
+
+$installer = Get-ChildItem -LiteralPath $releaseDir -Filter '*Setup*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+$portable = Get-ChildItem -LiteralPath $releaseDir -Filter '*-portable.7z' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $installer) { throw '缺少安装包（*Setup*.exe）。' }
+if (-not $portable) { throw '缺少绿色版（*-portable.7z）。先跑 scripts/release.ps1。' }
+
+if (-not $AllowDirty) {
+  $dirty = & git status --porcelain
+  if ($LASTEXITCODE -ne 0 -or $dirty) { throw '工作区不干净，先提交或加 -AllowDirty。' }
 }
-if ($releaseLookupExitCode -ne 0) {
-  & gh release create $tag $zip $sum --title "$name" --notes-file $notes --verify-tag
-  if ($LASTEXITCODE -ne 0) { throw 'GitHub Release creation failed.' }
-} else {
-  & gh release edit $tag --title $name --notes-file $notes
-  if ($LASTEXITCODE -ne 0) { throw 'GitHub Release notes update failed.' }
-  $assets = & gh release view $tag --json assets --jq '.assets[].name'
-  if ($LASTEXITCODE -ne 0) { throw 'GitHub Release inspection failed.' }
-  if ($assets -notcontains [IO.Path]::GetFileName($zip)) {
-    & gh release upload $tag $zip
-    if ($LASTEXITCODE -ne 0) { throw 'Archive upload failed.' }
+
+# 两个资产各算一份 sha256，一起上传，下载方可以校验。
+$shaPath = Join-Path $releaseDir "whale-companion-v$Version.sha256.txt"
+$lines = foreach ($file in @($installer, $portable)) {
+  $stream = [IO.File]::OpenRead($file.FullName)
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  try {
+    $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
+  } finally {
+    $stream.Dispose()
+    $sha.Dispose()
   }
-  if ($assets -notcontains [IO.Path]::GetFileName($sum)) {
-    & gh release upload $tag $sum
-    if ($LASTEXITCODE -ne 0) { throw 'Checksum upload failed.' }
-  }
+  "$hash  $($file.Name)"
 }
+$lines | Set-Content -LiteralPath $shaPath -Encoding ASCII
+
 function Assert-RemoteReleaseRefs {
   param(
     [Parameter(Mandatory=$true)][string[]]$Refs,
@@ -92,17 +74,36 @@ function Assert-RemoteReleaseRefs {
   }
 }
 
-$remoteRefs = & git ls-remote origin refs/heads/master "refs/tags/$tag" "refs/tags/$tag^{}"
-if ($LASTEXITCODE -ne 0) { throw 'Remote refs readback failed.' }
-Assert-RemoteReleaseRefs -Refs @($remoteRefs) -ExpectedCommit $head -TagName $tag
-$release = & gh release view $tag --json tagName,assets,url,body | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0 -or $release.tagName -ne $tag) { throw 'GitHub Release readback failed.' }
-$names = @($release.assets | ForEach-Object { $_.name })
-if ($names -notcontains [IO.Path]::GetFileName($zip) -or $names -notcontains [IO.Path]::GetFileName($sum)) {
-  throw 'GitHub Release assets are incomplete.'
+$tag = "v$Version"
+$title = "小鲸 $Version"
+if (-not $Notes) { $Notes = "小鲸 $Version`n`n包含安装版和免安装绿色版。绿色版解压即用，不写注册表、不需要管理员权限。" }
+
+& gh auth status 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'gh 未登录，先跑 gh auth login。' }
+
+$assets = @($installer.FullName, $portable.FullName, $shaPath)
+$previousErrorActionPreference = $ErrorActionPreference
+try {
+  # Windows PowerShell 会把 gh 的 "release not found" stderr 当成终止错误。
+  $ErrorActionPreference = 'Continue'
+  & gh release view $tag 2>&1 | Out-Null
+  $exists = ($LASTEXITCODE -eq 0)
+} finally {
+  $ErrorActionPreference = $previousErrorActionPreference
 }
-$publishedNotes = $release.body.Trim().Replace("`r`n", "`n")
-$expectedNotes = (Get-Content -LiteralPath $notes -Raw -Encoding UTF8).Trim().Replace("`r`n", "`n")
-if ($publishedNotes -ne $expectedNotes) { throw 'GitHub Release notes differ from local notes.' }
-Write-Output "Release published: $($release.url)"
-Write-Output "Repository: $($repository.nameWithOwner)"
+if (-not $exists) {
+  $ghArgs = @('release', 'create', $tag) + $assets + @('--title', $title, '--notes', $Notes)
+  if ($Draft) { $ghArgs += '--draft' }
+  & gh @ghArgs
+  if ($LASTEXITCODE -ne 0) { throw '创建 GitHub Release 失败。' }
+} else {
+  & gh release upload $tag $assets --clobber
+  if ($LASTEXITCODE -ne 0) { throw '上传 GitHub Release 资产失败。' }
+  & gh release edit $tag --title $title --notes $Notes
+  if ($LASTEXITCODE -ne 0) { throw '更新 GitHub Release 说明失败。' }
+}
+
+Write-Output "PUBLISHED $tag"
+Write-Output "installer=$($installer.Name) $([math]::Round($installer.Length/1MB))MB"
+Write-Output "portable=$($portable.Name) $([math]::Round($portable.Length/1MB))MB"
+Write-Output "sha256=$($shaPath)"

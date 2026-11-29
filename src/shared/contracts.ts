@@ -617,6 +617,21 @@ export interface PhoneLinkStatus {
   autoConnect: boolean
 }
 
+/** 设置页「进程」的一行：任务管理器里所有 Electron 进程都叫小鲸，
+ *  这里按 PID 换回实际功能。 */
+export interface ProcessInfo {
+  pid: number
+  role: string
+  kind: 'main' | 'gpu' | 'renderer' | 'utility' | 'engine' | 'other'
+  memoryMB: number | null
+}
+
+export interface ProcessSnapshot {
+  at: string
+  totalMB: number
+  processes: ProcessInfo[]
+}
+
 export interface PhoneMessageRecord {
   role: 'user' | 'assistant'
   text: string
@@ -919,6 +934,9 @@ export interface PetAPI {
   onFarewell?(callback: () => void): () => void
   /** Reports the trimmed portrait's rectangle so the hit shape follows it. */
   setAvatarBox(box: AvatarBox): Promise<void>
+  /** 状态点的实际矩形：人物窗口的命中形状只圈住这些小点，不再用一整块
+   *  右上角矩形，否则会盖住面板右下角的按钮。 */
+  setStatusDotShapes(rects: Array<{ x: number; y: number; width: number; height: number }>): void
   setModelMode(mode: ModelMode): Promise<void>
   setEffort(level: EffortLevel): Promise<void>
   /** 采样参数：下一次模型回合会重启引擎进程让新值生效。 */

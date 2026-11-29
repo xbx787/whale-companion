@@ -258,7 +258,7 @@ export class PhoneLink {
   async send(sessionId: string, text: string, mode: 'queue' | 'steer' = 'queue'): Promise<void> {
     const clean = text.trim()
     if (!clean) throw new Error('消息不能为空。')
-    if (clean.length > 8_000) throw new Error('单条消息最多 8000 字。')
+    if (clean.length > 32_000) throw new Error('单条消息最多 32000 字。')
     await this.rpc('session/prompt', {
       request: {
         requestId: `pc-${Date.now()}`,

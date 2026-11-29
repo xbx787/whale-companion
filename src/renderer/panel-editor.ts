@@ -3,22 +3,22 @@ import type { UserAttachment } from '../shared/contracts'
 import { pastedFileName } from './composer-drafts'
 
 export const EDITOR_ONE_LINE = 23;
-/** Fallback eight-line cap for the smallest type scale. */
-export const EDITOR_MAX_HEIGHT = 155;
+/** Fallback twelve-line cap for the smallest type scale. */
+export const EDITOR_MAX_HEIGHT = 231;
 
 export interface EditorHeightBounds {
   min: number;
   max: number;
 }
 
-/** One and eight lines at the editor's actual line height, padding included.
+/** One and twelve lines at the editor's actual line height, padding included.
  *  Falls back to the 13px metrics when a computed value is unavailable. */
 export function editorHeightBounds(style: Pick<CSSStyleDeclaration, 'lineHeight' | 'paddingTop' | 'paddingBottom'>): EditorHeightBounds {
   const lineHeight = Number.parseFloat(style.lineHeight);
   const line = Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : 18.85;
   const padding = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
   const min = Math.ceil(line + padding);
-  const max = Math.max(min, Math.ceil(line * 8 + padding));
+  const max = Math.max(min, Math.ceil(line * 12 + padding));
   return { min, max };
 }
 

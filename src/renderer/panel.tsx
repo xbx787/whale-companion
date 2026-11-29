@@ -20,7 +20,7 @@ import { abbreviateWorkspace, MessageBody, modeLabels, noopOpenImage, RunParagra
 import { ApprovalCard, avatarCache, AvatarGlyph, ToolElapsed } from './panel-atoms';
 import { clampEditorHeight, EDITOR_MAX_HEIGHT, EDITOR_ONE_LINE, editorHeightBounds, fileToBase64, fitEditorHeight, prepareFileAttachment } from './panel-editor';
 import { useExitAnimation } from './panel-exit-animation';
-import { APPROVAL_MODE_LABELS, APPROVAL_MODES, EARLIER_MIN_ENTRIES, EARLIER_STEP_GROUPS, EMPTY_TAB_ORDER, EMPTY_TIMELINE, HISTORY_STEP_ENTRIES, INITIAL_HISTORY_ENTRIES, UNARCHIVED_LIMIT } from './panel-constants';
+import { APPROVAL_MODE_LABELS, APPROVAL_MODES, EARLIER_MIN_ENTRIES, EARLIER_STEP_GROUPS, EMPTY_TAB_ORDER, EMPTY_TIMELINE, HISTORY_STEP_ENTRIES, INITIAL_HISTORY_ENTRIES, KEEP_HISTORY_ON_BOTTOM, UNARCHIVED_LIMIT } from './panel-constants';
 import { RightRail } from './panel-right-rail';
 import { LibraryMarket } from './panel-library-market';
 import { LibraryHeader } from './panel-library-header';
@@ -568,7 +568,20 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   const contextUsage = snapshot?.contextUsage;
   const contextCompacting = compactBusy || Boolean(snapshot?.contextCompacting);
   const recentSessions = useMemo(() => (library?.conversations ?? []).filter((item) => !item.archivedAt), [library?.conversations]);
-  const hiddenTabs = library?.settings.hiddenTabIds ?? EMPTY_TAB_ORDER;
+  // 关闭标签先本地隐藏，让标签条宽度立刻落位；持久化在后台完成，快照回来后再接管。
+  const [optimisticHidden, setOptimisticHidden] = useState<string[]>([]);
+  const hiddenTabs = useMemo(() => {
+    const stored = library?.settings.hiddenTabIds ?? EMPTY_TAB_ORDER;
+    if (!optimisticHidden.length) return stored;
+    const seen = new Set(stored);
+    return [...stored, ...optimisticHidden.filter((id) => !seen.has(id))];
+  }, [library?.settings.hiddenTabIds, optimisticHidden]);
+  useEffect(() => {
+    if (!optimisticHidden.length) return;
+    const stored = new Set(library?.settings.hiddenTabIds ?? []);
+    const pending = optimisticHidden.filter((id) => !stored.has(id));
+    if (pending.length !== optimisticHidden.length) setOptimisticHidden(pending);
+  }, [library?.settings.hiddenTabIds, optimisticHidden]);
   const tabLimit = quickTabLimit(library?.settings.visibleConversationTabs);
   // While a drag is in flight the preview order wins, so the tab under the
   // pointer sits where the user has carried it; the drop commits the order.
@@ -579,7 +592,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   tabDragOrderRef.current = tabDragOrder;
   const quickTabs = orderedSessions.slice(0, tabLimit);
   const selectedSession = recentSessions.find((item) => item.id === library?.activeConversationId);
-  if (selectedSession && !quickTabs.some((item) => item.id === selectedSession.id)) quickTabs.splice(Math.max(0, tabLimit - 1), 1, selectedSession);
+  if (selectedSession && !hiddenTabs.includes(selectedSession.id) && !quickTabs.some((item) => item.id === selectedSession.id)) quickTabs.splice(Math.max(0, tabLimit - 1), 1, selectedSession);
   // 单个标签的实际宽度决定要不要缩成序号：窗口或标签数一变就重算。
   useEffect(() => {
     const nav = quickTabsRef.current
@@ -994,8 +1007,8 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
       return;
     }
     const attachmentSize = attachments.reduce((sum, item) => sum + item.content.length + (item.path?.length ?? 0) + item.name.length + 100, 0);
-    if (message.length + attachmentSize > 8_000) {
-      setAttachmentError('消息与附件内容合计不能超过 8000 字，请移除较大的文件。');
+    if (message.length + attachmentSize > 32_000) {
+      setAttachmentError('消息与附件内容合计不能超过 32000 字，请移除较大的文件。');
       return;
     }
     const sentDraft = currentDraft;
@@ -1077,8 +1090,8 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
       return;
     }
     const attachmentSize = attachments.reduce((sum, item) => sum + item.content.length + (item.path?.length ?? 0) + item.name.length + 100, 0);
-    if (message.length + attachmentSize > 8_000) {
-      setAttachmentError('消息与附件内容合计不能超过 8000 字，请移除较大的文件。');
+    if (message.length + attachmentSize > 32_000) {
+      setAttachmentError('消息与附件内容合计不能超过 32000 字，请移除较大的文件。');
       return;
     }
     followFeedRef.current = true;
@@ -1628,11 +1641,14 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
     }).catch(() => undefined);
   }, [library?.activeConversationId, sideExpanded]);
 
-  /** 关闭顶部标签：先播 180ms 收起动画，再从标签条移除；编号跟着重排。 */
+  /** 关闭顶部标签：先播 180ms 收起动画，然后本地隐藏让宽度立刻落位，
+   *  再后台写 hiddenTabIds；不再等 IPC 和快照回来才移除。 */
   async function closeQuickTab(item: ConversationSummary) {
     if (closingTabId) return
     setClosingTabId(item.id)
     await new Promise((resolve) => setTimeout(resolve, 180))
+    // 先乐观隐藏：quickTabs 立刻少一项，其余标签的宽度在同一帧落位。
+    setOptimisticHidden((current) => current.includes(item.id) ? current : [...current, item.id])
     try {
       // 关掉的是当前标签时，先把视图切到下一个可见标签，否则当前会话会被
       // 「当前标签必须显示」的规则又插回来。
@@ -1640,7 +1656,8 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
         const next = quickTabs.find((tab) => tab.id !== item.id)
         if (next) await selectConversation(next)
       }
-      const hidden = new Set(library?.settings.hiddenTabIds ?? []);
+      // 连点关闭时，本地乐观隐藏的 id 也要一起写进去，避免后一次覆盖前一次。
+      const hidden = new Set([...(library?.settings.hiddenTabIds ?? []), ...optimisticHidden]);
       hidden.add(item.id);
       await run((bridge) => bridge.setHiddenTabs([...hidden]));
     } finally {
@@ -1867,6 +1884,23 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   const olderCountRef = useRef(0);
   olderCountRef.current = olderEntries.length;
   useEffect(() => { setOlderEntries([]); setAttachmentPreviews({}) }, [snapshot?.conversationId]);
+  // 主进程的全量帧只带尾部 500 条，新消息进来后窗口会向前滑动：被滑出的
+  // 那几条如果没人接住，就会在已加载历史和新窗口之间留下空档。这里把滑出
+  // 的条目接到 olderEntries 末尾，保证翻过历史后新消息进来也不丢行。
+  const previousTimelineRef = useRef<typeof timeline>([]);
+  useEffect(() => {
+    const previous = previousTimelineRef.current;
+    previousTimelineRef.current = timeline;
+    if (!previous.length || !timeline.length) return;
+    const index = previous.findIndex((entry) => entry.id === timeline[0].id);
+    if (index <= 0) return;
+    const dropped = previous.slice(0, index);
+    setOlderEntries((current) => {
+      const known = new Set(current.map((entry) => entry.id));
+      const add = dropped.filter((entry) => !known.has(entry.id));
+      return add.length ? [...current, ...add] : current;
+    });
+  }, [timeline]);
   const mergedTimeline = useMemo(
     () => olderEntries.length ? [...olderEntries, ...timeline] : timeline,
     [olderEntries, timeline]
@@ -1909,16 +1943,16 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   // 滑动窗口：翻回底部时把向上加载出来的渲染窗口收回尾部，让滚出视口的
   // 旧消息真正离开 DOM。否则往上翻很多再翻下来，节点和纹理只增不减，
   // 内存和显存会被越吃越多。
+  const timelineLengthRef = useRef(timeline.length);
+  timelineLengthRef.current = timeline.length;
   useEffect(() => {
     if (!feedAtBottom) return;
     setEarlierGroups(0);
-    // 渲染窗口也收回初始大小：只重置分组窗口的话，更早的条目仍然挂在
-    // timelineForRender 里，节点和纹理还是不会释放。
-    setHistoryEntries(INITIAL_HISTORY_ENTRIES);
-    // 按需拉回来的更早分页也一起丢掉：只缩 DOM 的话，几万条历史仍然占着
-    // 渲染进程的内存，面板进程会一路涨到接近 1GB。
-    setOlderEntries([]);
-    olderCountRef.current = 0;
+    // 不再把历史整段清空：那样再往上翻要重新加载，滚动条会跳、消息会闪。
+    // 只保留最近一段（含已拉回的分页），超过上限才裁掉最老的，内存仍有界。
+    const keep = Math.max(0, KEEP_HISTORY_ON_BOTTOM - timelineLengthRef.current);
+    setOlderEntries((previous) => (previous.length > keep ? previous.slice(previous.length - keep) : previous));
+    setHistoryEntries((count) => Math.min(count, KEEP_HISTORY_ON_BOTTOM));
   }, [feedAtBottom]);
   const earlierAnchorRef = useRef<{ height: number } | null>(null);
   const pendingJumpRef = useRef<string | null>(null);
@@ -2470,7 +2504,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
                   ref={editorRef}
                   ariaLabel="输入消息"
                   value={draft}
-                  maxLength={8000}
+                  maxLength={32000}
                   height={composerHeight}
                   placeholder={sideExpanded ? '在临时会话中提问…' : goalPrompting ? (expanded ? '写清目标，回车设定；按 Tab 补上“在把我交代的任务全部完成之前不要停下”' : '写清目标，回车设定') : (expanded ? '输入消息…（Enter 发送 · Ctrl+Enter 插话 · Esc 打断）' : '输入消息…')}
                   onChange={(next, caret) => {

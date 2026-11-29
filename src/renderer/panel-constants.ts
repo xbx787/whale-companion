@@ -23,6 +23,9 @@ export const EARLIER_STEP_GROUPS = 6;
 /** 1.6 万条时间线不能在首帧一次性分组；先只取尾部一段，滚动到顶再扩。 */
 export const INITIAL_HISTORY_ENTRIES = 150;
 export const HISTORY_STEP_ENTRIES = 300;
+/** 回到对话底部时保留多少条已加载历史。以前这里直接清空，再往上翻要重新
+ *  加载，滚动条会跳、消息会闪；保留一段既稳住了阅读位置，又给内存封顶。 */
+export const KEEP_HISTORY_ON_BOTTOM = 2000;
 
 /** Stable empty arrangement for the `?? []` fallback: a fresh array on every
  *  render would defeat the memo comparisons downstream. */

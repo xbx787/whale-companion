@@ -262,9 +262,13 @@ export class DshAcpAgentClient implements ModelClient {
     this.applyPersona()
   }
 
-  /** 启动时预热：先把 DSH 子进程和 ACP 握手做完，第一次发言就不用再等冷启动。 */
-  async warmup(): Promise<void> {
+  /** 启动时预热：先把 DSH 子进程和 ACP 握手做完，第一次发言就不用再等冷启动。
+   *  传了会话 id 就恢复它：client 冷启动时 sessionId 为 null，直接 newSession
+   *  会让首轮丢掉原会话的上下文。 */
+  async warmup(sdkSessionId?: string | null): Promise<void> {
     await this.runtime.start()
+    // 会话也在启动阶段建好，第一条消息不用再走一次 new/resume 握手。
+    await this.ensureSession(this.sessionId ?? sdkSessionId ?? null)
   }
 
   private applyPersona(): void {
@@ -598,7 +602,30 @@ export class DshAcpAgentClient implements ModelClient {
     return null
   }
 
-  private async ensureSession(sdkSessionId?: string | null): Promise<string> {
+  /** 会话建立中的 promise：预热和首条发送可能同时进来，必须共用一次
+   *  resume/newSession，否则会建出两个会话。generation 为 -1 表示正在跑。 */
+  private sessionOpen: { generation: number; promise: Promise<string> } | undefined
+
+  private ensureSession(sdkSessionId?: string | null): Promise<string> {
+    const generation = this.runtime.generation
+    const open = this.sessionOpen
+    if (open && (open.generation < 0 || open.generation === generation)) return open.promise
+    const promise = this.openSession(sdkSessionId)
+    this.sessionOpen = { generation: -1, promise }
+    promise.then(
+      () => {
+        if (this.sessionOpen?.promise === promise) {
+          this.sessionOpen = { generation: this.runtime.generation, promise }
+        }
+      },
+      () => {
+        if (this.sessionOpen?.promise === promise) this.sessionOpen = undefined
+      }
+    )
+    return promise
+  }
+
+  private async openSession(sdkSessionId?: string | null): Promise<string> {
     // 任何调用方都可能赶在 ACP 子进程启动前进来（例如启动后第一次就压缩）；
     // start 是幂等的，已启动时直接复用同一个握手。
     await this.runtime.start()
@@ -1139,6 +1166,7 @@ export class DshAcpAgentClient implements ModelClient {
   private resetSession(): void {
     this.sessionId = null
     this.sessionGeneration = -1
+    this.sessionOpen = undefined
     this.appliedOptionsKey = ''
     this.lastContextUsage = { status: 'unavailable' }
     this.lastSessionUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 }

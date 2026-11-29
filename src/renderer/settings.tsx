@@ -12,6 +12,7 @@ import type { SettingsAPI } from '../preload/settings'
 import type { MemoryItem } from '../main/memory-service'
 import { SettingsVoiceSection } from './settings-voice'
 import { SettingsPhoneSection } from './settings-phone'
+import { SettingsProcessesSection } from './settings-processes'
 import { AVATAR_SIZE_OPTIONS, dateLabel, errorMessage, groupOfTab, initialSettingsTab, marketLink, SETTINGS_GROUPS, SETTINGS_TABS, UI_SIZE_OPTIONS, type ModelFormState, type SettingsTab } from './settings-constants'
 import { SettingsIcon } from './settings-icons'
 import './settings.css'
@@ -48,6 +49,7 @@ export function SettingsPage() {
   const [assistantNameDraft, setAssistantNameDraft] = useState('')
   const [avatars, setAvatars] = useState<{ user: string | null; assistant: string | null }>({ user: null, assistant: null })
   const [modelForm, setModelForm] = useState<ModelFormState | null>(null)
+  const [modelPickerOpen, setModelPickerOpen] = useState(false)
   const [modelTest, setModelTest] = useState<{ ok: boolean; message: string } | null>(null)
   const [modelTesting, setModelTesting] = useState(false)
   const [modelDiscovering, setModelDiscovering] = useState(false)
@@ -804,6 +806,9 @@ export function SettingsPage() {
       {tab === 'phone' && <section className="settings-section" role="tabpanel" id="settings-panel-phone" aria-labelledby="settings-tab-phone">
         <SettingsPhoneSection api={window.whaleSettings} />
       </section>}
+      {tab === 'processes' && <section className="settings-section" role="tabpanel" id="settings-panel-processes" aria-labelledby="settings-tab-processes">
+        <SettingsProcessesSection api={window.whaleSettings} />
+      </section>}
       {tab === 'appearance' && <section className="settings-section" role="tabpanel" id="settings-panel-appearance" aria-labelledby="settings-tab-appearance">
         <div className="settings-row">
           <div className="settings-copy"><label>界面尺寸</label></div>
@@ -1068,9 +1073,50 @@ export function SettingsPage() {
         </div>}
         {modelForm && <div className="settings-model-form">
           <label>模型
-            <select value={modelForm.modelId} disabled={busy} onChange={(event) => { if (modelForm) setModelForm({ ...modelForm, modelId: event.target.value }) }}>
-              {PROVIDER_CATALOG[0].models.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
-            </select>
+            <div className="settings-model-combobox">
+              <input
+                type="text"
+                role="combobox"
+                aria-expanded={modelPickerOpen}
+                aria-controls="settings-model-options"
+                aria-autocomplete="list"
+                value={modelForm.modelId}
+                spellCheck={false}
+                placeholder="输入或选择模型 ID"
+                disabled={busy}
+                onFocus={() => setModelPickerOpen(true)}
+                onChange={(event) => {
+                  setModelForm({ ...modelForm, modelId: event.target.value })
+                  setModelPickerOpen(true)
+                }}
+                onBlur={() => { window.setTimeout(() => setModelPickerOpen(false), 120) }}
+                onKeyDown={(event) => { if (event.key === 'Escape') setModelPickerOpen(false) }}
+              />
+              {modelPickerOpen && (() => {
+                const query = modelForm.modelId.trim().toLowerCase()
+                const catalog = PROVIDER_CATALOG[0].models
+                const options = [
+                  ...catalog.map((model) => ({ id: model.id, label: model.name })),
+                  ...modelForm.discovered
+                    .filter((id) => !catalog.some((model) => model.id === id))
+                    .map((id) => ({ id, label: id }))
+                ].filter((option) => !query || option.id.toLowerCase().includes(query) || option.label.toLowerCase().includes(query))
+                const custom = modelForm.modelId.trim()
+                const showCustom = custom.length > 0 && !options.some((option) => option.id === custom)
+                return <div className="settings-model-options" id="settings-model-options" role="listbox">
+                  {showCustom && <button type="button" role="option" className="is-custom" onMouseDown={(event) => { event.preventDefault(); setModelPickerOpen(false) }}>
+                    <span className="settings-model-option-plus">+</span>
+                    <span>使用 “{custom}”</span>
+                  </button>}
+                  {options.map((option) => <button key={option.id} type="button" role="option" aria-selected={option.id === modelForm.modelId}
+                    className={option.id === modelForm.modelId ? 'is-active' : ''}
+                    onMouseDown={(event) => { event.preventDefault(); setModelForm({ ...modelForm, modelId: option.id }); setModelPickerOpen(false) }}>
+                    <span>{option.label}</span>
+                    <span className="settings-model-option-id">{option.id}</span>
+                  </button>)}
+                </div>
+              })()}
+            </div>
           </label>
           <label>API Key<input type="password" value={modelForm.apiKey} placeholder={settings?.modelProfiles.find((profile) => profile.id === modelForm.id)?.apiKeyConfigured ? '已保存，留空保持原密钥' : '粘贴 DeepSeek API Key'} disabled={busy} onChange={(event) => setModelForm({ ...modelForm, apiKey: event.target.value })} /></label>
           <label>显示名称<input type="text" maxLength={24} value={modelForm.name} disabled={busy} onChange={(event) => setModelForm({ ...modelForm, name: event.target.value })} /></label>

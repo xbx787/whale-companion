@@ -89,6 +89,21 @@ $setup = Get-ChildItem -LiteralPath $nsisOut -Filter '*.exe' -ErrorAction Silent
 if ($null -eq $setup) { throw 'Installer output is missing.' }
 Copy-Item -LiteralPath $setup.FullName -Destination $releaseDir -Force
 
+# 绿色版：安装器逐个写 9 万多个文件会卡十几分钟，portable 用 7-Zip 一次解压，
+# 免安装、免 UAC，给不想走安装流程的人用。
+$sevenZip = @(
+  (Join-Path $projectRoot 'node_modules\7zip-bin\win\x64\7za.exe'),
+  (Join-Path $env:ProgramFiles '7-Zip\7z.exe'),
+  (Join-Path ${env:ProgramFiles(x86)} '7-Zip\7z.exe'),
+  'D:\Program Files\7-Zip\7z.exe',
+  'C:\Program Files\7-Zip\7z.exe'
+) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if (-not $sevenZip) { throw '7-Zip not found for portable build.' }
+$portable = Join-Path $releaseDir "whale-companion-v$version-portable.7z"
+if (Test-Path -LiteralPath $portable) { Remove-Item -LiteralPath $portable -Force }
+& $sevenZip a -t7z -mx=5 -mmt=on $portable (Join-Path $unpacked '*') -r
+if ($LASTEXITCODE -ne 0) { throw 'Portable archive build failed.' }
+
 if (-not $NoShortcutSwitch) {
   if ((Split-Path -Leaf $releaseBase) -ne 'release') { throw 'Shortcut switch needs a release root named release.' }
   & (Join-Path $PSScriptRoot 'switch-shortcuts.ps1') -ProjectRoot (Split-Path -Parent $releaseBase) -ReleaseDir $releaseDir

@@ -35,7 +35,7 @@ describe('work header action', () => {
     ]
     items[2].endedAt = '2026-10-18T00:00:10.000Z'
     const facts = workFacts(items, Date.parse('2026-10-18T00:00:10.000Z'), false)
-    expect(workFactsParts(facts, false)).toEqual(['共 3 项操作'])
-    expect(workFactsParts(facts, true)).toEqual(['共 3 项操作'])
+    expect(workFactsParts(facts, false)).toEqual(['00:10', '共 3 项操作'])
+    expect(workFactsParts(facts, true)).toEqual(['00:10', '共 3 项操作'])
   })
 })
