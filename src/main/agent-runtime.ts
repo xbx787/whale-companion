@@ -361,7 +361,7 @@ export class AgentRuntime {
   /** Wires the conversations MCP tools; the source id is this runtime's own. */
   setConversationBridge(bridge?: {
     list: () => ConversationTarget[]
-    send: (target: string, text: string, sourceConversationId: string) => Promise<{ id: string; title: string }>
+    send: (target: string, text: string, sourceConversationId: string, options?: { silent?: boolean }) => Promise<{ id: string; title: string }>
     create: () => Promise<{ id: string; title: string }>
     rename: (target: string, title: string) => Promise<{ id: string; title: string }>
     setPinned: (target: string, pinned: boolean) => Promise<{ id: string; title: string; pinned: boolean }>
@@ -375,7 +375,7 @@ export class AgentRuntime {
     if (!model?.setConversationBridge) return
     model.setConversationBridge(bridge ? {
       list: bridge.list,
-      send: (target, text) => bridge.send(target, text, this.conversationId),
+      send: (target, text, options) => bridge.send(target, text, this.conversationId, options),
       create: bridge.create,
       rename: bridge.rename,
       setPinned: bridge.setPinned,
@@ -683,11 +683,6 @@ export class AgentRuntime {
     return this.isBusy() || Boolean(this.state.contextCompacting)
   }
 
-  /** 启动自检结果要出现在对话里，不能只写 latest.json 让人去翻文件。 */
-  appendSystemNotice(text: string): void {
-    this.addSystem(text, 'success', undefined, '启动自检')
-  }
-
   /** Adds guidance to the active SDK turn at its next native execution boundary. */
   async steerMessage(rawText: string, attachments: UserAttachment[] = [], sessionContext = '',
     sender?: TimelineEntry['sender']): Promise<boolean> {
@@ -745,6 +740,12 @@ export class AgentRuntime {
     if (!pending) return
     if (pending.messageId !== undefined && messageId !== undefined && pending.messageId !== messageId) return
     this.pendingSteer = undefined
+    // 插话已写入会话：先结束当前思考段，再贴出插话。等下一段思考开始才贴，
+    // 下一段思考往往仍是模型收到插话前的旧内容，看起来就是插话后第二条才处理。
+    if (this.deferredSteers.length) {
+      this.closeThinkingEntries()
+      this.flushDeferredSteer()
+    }
     this.emit()
   }
 
@@ -1089,8 +1090,10 @@ export class AgentRuntime {
           thinkingEntryId = undefined
         }
         if (!thinkingEntryId) {
-          if (this.deferredSteers.length) this.flushDeferredSteer()
+          // 先把上一段思考收尾，再把插话贴回时间线，最后开新思考。
+          // 反过来会把旧思考的结束时间拖到插话之后，看起来像插话后又接了一段旧思考。
           this.closeThinkingEntries()
+          if (this.deferredSteers.length) this.flushDeferredSteer()
           thinkingEntryId = crypto.randomUUID()
           // 第一段思考从回合开始（还在“正在理解你的需求”那一刻）算起，
           // 把理解需求的时间也计入思考时长；之后的思考段各从自己开始。

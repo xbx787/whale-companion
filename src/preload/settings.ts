@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AgentCapabilities, ConversationSettings, ModelProfile, PhoneCandidate, PhoneLinkStatus, PhoneSession, ProcessSnapshot, UpdateStatus, VoiceJobProgress, VoiceModelStatus, VoiceSettingsPatch, VoiceSettingsPublic } from '../shared/contracts'
+import type { AgentCapabilities, ConversationSettings, ModelProfile, PhoneCandidate, PhoneLinkStatus, PhoneSession, ProcessSnapshot, UpdateDownloadProgress, UpdateDownloadResult, UpdateStatus, VoiceJobProgress, VoiceModelStatus, VoiceSettingsPatch, VoiceSettingsPublic } from '../shared/contracts'
 import type { LibraryItem, LibraryKind, LibrarySnapshot } from '../shared/libraries'
 import type { MemoryItem } from '../main/memory-service'
 
@@ -52,7 +52,17 @@ export interface SettingsAPI {
   previewOpacity?(request: { target: 'panel' | 'avatar'; value: number }): Promise<void>
   /** 更新：检查 GitHub 最新版本、自动检查开关。 */
   checkUpdates?(): Promise<UpdateStatus>
+  /** 下载最新版安装包到数据目录并校验；不自动运行、不自动重启。 */
+  downloadUpdate?(): Promise<UpdateDownloadResult>
+  /** 运行已下载到数据目录的安装包。 */
+  installUpdate?(file: string): Promise<{ ok: boolean; message: string }>
+  onUpdateDownloadProgress?(callback: (progress: UpdateDownloadProgress) => void): () => void
   setAutoUpdate?(enabled: boolean): Promise<boolean>
+  /** 分发版不带自动重启，设置页据此隐藏重启按钮。 */
+  canRestart?(): Promise<boolean>
+  /** Browser MCP 由用户自行安装：检测安装状态、复制固定安装提示词。 */
+  browserMcpStatus?(): Promise<{ installed: boolean; script: string | null; browser: string | null }>
+  copyBrowserMcpPrompt?(): Promise<boolean>
   /** 当前人设文件的正文；空字符串表示用内置预设。 */
   personaText?(): Promise<{ personaId: string; text: string }>
   /** 写回人设文件；空文本表示删掉自定义、回到内置。 */
@@ -119,6 +129,16 @@ const api: SettingsAPI = {
   voiceModelCancel: () => ipcRenderer.invoke('pet:voice-model-cancel'),
   previewOpacity: (request) => ipcRenderer.invoke('pet:settings:preview-opacity', request),
   checkUpdates: () => ipcRenderer.invoke('pet:settings:check-updates'),
+  downloadUpdate: () => ipcRenderer.invoke('pet:update:download'),
+  installUpdate: (file) => ipcRenderer.invoke('pet:update:install', file),
+  onUpdateDownloadProgress: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: UpdateDownloadProgress): void => callback(progress)
+    ipcRenderer.on('pet:update:progress', listener)
+    return () => { ipcRenderer.removeListener('pet:update:progress', listener) }
+  },
+  canRestart: () => ipcRenderer.invoke('pet:settings:can-restart'),
+  browserMcpStatus: () => ipcRenderer.invoke('pet:browser-mcp:status'),
+  copyBrowserMcpPrompt: () => ipcRenderer.invoke('pet:browser-mcp:copy-prompt'),
   personaText: () => ipcRenderer.invoke('pet:persona:get'),
   savePersonaText: (text) => ipcRenderer.invoke('pet:persona:set', text),
   setAutoUpdate: (enabled) => ipcRenderer.invoke('pet:settings:auto-update', enabled),

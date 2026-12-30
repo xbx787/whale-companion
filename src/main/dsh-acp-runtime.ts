@@ -170,6 +170,11 @@ export class DshAcpRuntime {
     env.DESKTOP_PET_TOP_P = String(patch.topP)
   }
 
+  /** DSH bin 路径：宿主挂 cua-mcp 子进程时用。 */
+  binPath(): string {
+    return this.settings.bin
+  }
+
   /** The sandbox preset is a process-level env var too. */
   setPermissionMode(mode: 'read-only' | 'workspace-write' | 'danger-full-access'): void {
     if (this.settings.permissionMode === mode) return
@@ -402,6 +407,12 @@ export class DshAcpRuntime {
   async setPlan(sessionId: string, active: boolean, timeoutMs = 30_000): Promise<boolean> {
     const result = await this.request('session/plan', { sessionId, active }, timeoutMs) as { active?: boolean }
     return result?.active === true
+  }
+
+  /** 切当前会话的权限预设（我们补的 `session/permission`）；0.3.0 的 defaultPreset 只影响新会话。 */
+  async setPermission(sessionId: string, preset: 'read-only' | 'workspace-write' | 'danger-full-access', timeoutMs = 30_000): Promise<string> {
+    const result = await this.request('session/permission', { sessionId, preset }, timeoutMs) as { preset?: string }
+    return result?.preset ?? preset
   }
 
   /** 把一批回答交给我们补的 `session/answer`；问题已关闭时返回 false。 */

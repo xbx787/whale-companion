@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, screen, shell, Tray } from 'electron'
-import { appendFileSync, existsSync, mkdirSync, promises as fsp, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, mkdirSync, promises as fsp, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -69,6 +69,7 @@ import { transcribeAudio } from './asr-server'
 import { voiceLog, voiceLogError } from './voice-log'
 import { NoteStore } from './note-store'
 import { createSnapshotScheduler } from './snapshot-scheduler'
+import { flushStartupTiming, markStartup, measureStartup, measureStartupSync } from './startup-timing'
 import { getDeepSeekBalanceKey, getEnabledDeepSeekKey } from './model-config'
 import { LibraryStore } from './library-store'
 import { searchMarket } from './marketplace'
@@ -90,15 +91,37 @@ import { discoverProviderModels } from './model-discovery'
 import { probeLibrary } from './library-health'
 
 const projectRoot = app.isPackaged ? path.dirname(process.execPath) : path.resolve(__dirname, '../..')
-const dataProjectRoot = findSourceProjectRoot(projectRoot) ?? projectRoot
+const sourceProjectRoot = findSourceProjectRoot(projectRoot)
+const dataProjectRoot = sourceProjectRoot ?? projectRoot
 // 隔离冒烟测试/便携数据目录：显式指定时不再使用项目下的 data/。
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 const dataRootOverride = process.env.DESKTOP_PET_DATA?.trim()
-// 装到 Program Files 这类只读位置时，data 目录建不出来会让应用直接启动失败。
-// 已有可写目录的行为不变；建不出来才退回 %APPDATA%\小鲸\data。
+// 安装版/便携版没有源码项目根：数据统一放 %APPDATA%\小鲸\data，换安装目录或
+// 解压到新目录都不丢数据。旧版把 data 放在安装目录，首次启动迁移一份过去（保留旧目录）。
+const appDataRoot = path.join(app.getPath('appData'), '小鲸', 'data')
+const legacyDataRoot = path.join(dataProjectRoot, 'data')
+const packagedInstall = app.isPackaged && !sourceProjectRoot
+const hasEntries = (dir: string): boolean => {
+  try {
+    return readdirSync(dir).length > 0
+  } catch {
+    return false
+  }
+}
+let preferredDataRoot = legacyDataRoot
+if (packagedInstall) {
+  if (!hasEntries(appDataRoot) && hasEntries(legacyDataRoot)) {
+    try {
+      cpSync(legacyDataRoot, appDataRoot, { recursive: true })
+    } catch (error) {
+      console.warn('[data] 迁移旧数据目录失败，继续使用安装目录下的 data：', error)
+    }
+  }
+  preferredDataRoot = hasEntries(appDataRoot) || !hasEntries(legacyDataRoot) ? appDataRoot : legacyDataRoot
+}
 const dataRoot = resolveDataRoot({
-  preferred: path.join(dataProjectRoot, 'data'),
-  fallback: path.join(app.getPath('appData'), '小鲸', 'data'),
+  preferred: preferredDataRoot,
+  fallback: appDataRoot,
   override: dataRootOverride,
   onFallback: (fallback) => console.warn(`[data] 安装目录不可写，数据改存到 ${fallback}`)
 })
@@ -761,6 +784,8 @@ function warnRestartTarget(message: string): void {
 
 /** 独立看门狗：旧进程退出后，如果目标 exe 没在跑，就由它把新版本拉起来。 */
 function spawnRestartWatchdog(targetExe: string): void {
+  // 分发版（安装版/便携版）不带自动重启与看门狗，只有开发环境保留换版流程。
+  if (packagedInstall) return
   try {
     const script = path.join(dataRoot, 'restart-watchdog.ps1')
     const log = path.join(dataRoot, 'restart-watchdog.log')
@@ -841,6 +866,7 @@ async function restartNow(executable: string): Promise<void> {
 /** Restarts without cutting a running turn. 有别人的任务在跑时先弹勾叉：
  *  勾=立刻重启（打断它们），叉=取消并等用户下一条消息。 */
 async function requestRestart(excludeConversationId?: string, beforeQuit?: () => void): Promise<RestartOutcome> {
+  if (packagedInstall) return 'cancelled'
   const decision = await decideRestart(excludeConversationId)
   if (decision === 'cancel') return 'cancelled'
   beforeQuit?.()
@@ -875,6 +901,7 @@ const FULL_TIMELINE_EVERY = 64
 /** 全量快照最多带多少条历史；更早的走 timelinePage 按需拉。 */
 const FULL_TIMELINE_WINDOW = 500
 let publishesSinceFullTimeline = FULL_TIMELINE_EVERY
+let lastAvatarSignature = ''
 let lastPublishedSideParent: string | null | undefined
 
 function snapshotWithSideStatuses() {
@@ -907,7 +934,20 @@ function flushSnapshot(): void {
     }
   }
   publishesSinceFullTimeline = full ? FULL_TIMELINE_EVERY : publishesSinceFullTimeline - 1
-  avatarWindow.webContents.send('pet:snapshot', snapshot)
+  // 角色窗口只依赖头像状态、会话列表和最新用户消息，流式文本的逐字更新不必重绘它。
+  const avatarSignature = [
+    snapshot.avatarState ?? '',
+    snapshot.taskStatus ?? '',
+    snapshot.conversationId ?? '',
+    snapshot.conversationLibrary?.activeConversationId ?? '',
+    JSON.stringify(snapshot.conversationLibrary?.settings ?? null),
+    (snapshot.conversationLibrary?.conversations ?? []).map((item) => `${item.id}:${item.title}:${item.archivedAt ?? ''}:${item.taskStatus ?? ''}`).join(','),
+    snapshot.timeline.length
+  ].join('|')
+  if (avatarSignature !== lastAvatarSignature) {
+    lastAvatarSignature = avatarSignature
+    avatarWindow.webContents.send('pet:snapshot', snapshot)
+  }
   panelWindow?.webContents.send('pet:snapshot', snapshot)
   // A tab switch changes the child that belongs on screen. Send its full
   // snapshot after the main one so a renderer with stale tab state can still
@@ -928,7 +968,10 @@ function flushSnapshot(): void {
 // 80 ms: the stream still reads as typing, while every published frame costs a panel
 // redraw plus a full-window composite twice over (GPU process + dwm) — the panel's
 // measured ~16% at 20 Hz scales with the commit rate.
-const snapshotScheduler = createSnapshotScheduler(flushSnapshot, 80)
+// 120 ms: 流式重绘仍看得出逐字，同时再降一档合成负载（搜狗输入法/鼠标在模型运行时卡）。
+// 200 ms: 再降一档到 5 Hz；流式文字会成段跳出，状态点和工具行的延迟仍在可感知范围内。
+// 50 ms: 主人要求提高「思考中」刷新率，先试 20 Hz。
+const snapshotScheduler = createSnapshotScheduler(flushSnapshot, 50)
 let reconcilingSideParents = false
 function publishSnapshot(): void {
   if (controller && !reconcilingSideParents) {
@@ -1036,7 +1079,9 @@ const mcpBridgeScript = (() => {
 // from a saved model profile instead of the launch environment.
 // One runtime (and one engine connection) per conversation that actually
 // runs; the controller creates them on demand through this factory.
-const winMcpClient = new WinMcpClient()
+// 本地 windows-mcp 已停用（文件和配置保留）：Computer use 改走官方 CUA。
+// 需要临时恢复时设 DESKTOP_PET_WINDOWS_MCP=1。
+const winMcpClient = process.env.DESKTOP_PET_WINDOWS_MCP === '1' ? new WinMcpClient() : undefined
 // WPS 工具共享一个懒启动的 HTTP 实例；所有会话不再各拉一个 stdio 进程。
 const wpsMcpService = new WpsMcpService(() => {
   const override = process.env.DESKTOP_PET_WPS_MCP?.trim()
@@ -1056,6 +1101,7 @@ const createRuntime = (conversationId: string, onChange: () => void, persistSess
   const dshModel = useDshKernel() && dshBin
     ? (() => {
       const bridge = new PetMcpBridge(key, dataRoot)
+      bridge.setEvolveEnabled(!packagedInstall)
       // 打包/重启这类请示走角色旁的小批准卡，绿勾批准、红叉拒绝。
       bridge.setApprovalBridge({ request: (title, detail) => requestApproval(title, detail, 5 * 60_000, conversationId) })
       // 宿主侧提问卡：和内核提问共用面板上的同一张卡片，用来批准计划或选择方案。
@@ -1181,7 +1227,7 @@ const createRuntime = (conversationId: string, onChange: () => void, persistSess
     onChange,
     dshModel as never,
     agentWorkspace,
-    enableEvolve ? evolveHooksFor(conversationId) : undefined
+    enableEvolve && !packagedInstall ? evolveHooksFor(conversationId) : undefined
   )
   owner = runtime
   return runtime
@@ -1670,6 +1716,7 @@ function runEvolveCommand(command: string): Promise<{ ok: boolean; output: strin
  *  goal, and sends the pending prompt. Failure marks the task instead of
  *  looping forever. */
 async function resumeEvolveTask(): Promise<void> {
+  if (packagedInstall) return
   const task = evolveStore.load()
   if (!task || task.status !== 'active') return
   // 手动启动不自动续跑：只有计划重启（noteRestart 置位）才继续。
@@ -2377,7 +2424,9 @@ function pointShortcutsAt(executable: string): void {
  *  新版的快捷方式改回旧版——那会让下一次点击又回到旧版本。 */
 function repairShortcutsIfMissing(executable: string): void {
   if (process.platform !== 'win32' || !app.isPackaged || !existsSync(executable)) return
-  const targets = [path.join(dataProjectRoot, '小鲸.lnk')]
+  const targets: string[] = []
+  // 项目根快捷方式只属于开发版；安装版只维护桌面快捷方式。
+  if (sourceProjectRoot) targets.push(path.join(dataProjectRoot, '小鲸.lnk'))
   try {
     targets.push(path.join(app.getPath('desktop'), '小鲸.lnk'))
   } catch {
@@ -2408,6 +2457,7 @@ let adoptedRestartTimer: NodeJS.Timeout | undefined
 /** 切到指定版本并退出；告别动作播完再走。relaunch 放到 before-quit 的最后
  *  一步，等对话写完、子进程收干净再拉起，避免和新旧实例的单例锁抢跑。 */
 async function adoptVersion(executable: string): Promise<void> {
+  if (packagedInstall) return
   logRestart(`adopt ${executable} pid=${process.pid}`)
   await playAvatarFarewell()
   pointShortcutsAt(executable)
@@ -2418,6 +2468,7 @@ async function adoptVersion(executable: string): Promise<void> {
 }
 
 async function restartWhenIdle(version: string, excludeConversationId?: string, beforeQuit?: () => void): Promise<RestartOutcome> {
+  if (packagedInstall) return 'cancelled'
   if (adoptedRestartTimer) clearInterval(adoptedRestartTimer)
   // 指定了版本就只认这个版本：resolveLaunchTarget 找不到时会退回“最新一版”，
   // 那等于把换版请求静默降级成别的版本，比直接失败更难查。
@@ -2498,6 +2549,7 @@ function buildSettingsIpcDeps() {
     },
     memory,
     updateService,
+    canRestart: !packagedInstall,
     conversationSettingsPatch,
     discardSidesWithoutLiveParents,
     broadcastUiSize,
@@ -2862,6 +2914,7 @@ app.on('second-instance', (_event, commandLine) => {
   // 由旧实例自己切版本：app.relaunch 指向目标版本，看门狗负责旧进程退出后
   // 拉起新版本，不靠外部脚本猜单实例锁什么时候释放。
   if (hasRestartTarget(commandLine)) {
+    if (packagedInstall) return
     const version = parseRestartVersion(commandLine)
     if (version) {
       logRestart(`second-instance restart-to ${version} pid=${process.pid}`)
@@ -2875,6 +2928,7 @@ app.on('second-instance', (_event, commandLine) => {
   }
   // One-command restart for the evolve loop: wait for idle, then relaunch.
   if (commandLine.includes('--restart')) {
+    if (packagedInstall) return
     void requestRestart()
     return
   }
@@ -2883,6 +2937,7 @@ app.on('second-instance', (_event, commandLine) => {
 })
 
 if (ownsSingleInstance) void app.whenReady().then(async () => {
+  markStartup('app-ready')
   // 休眠/锁屏唤醒后透明窗口可能不再合成：恢复人物、面板并补推快照。
   powerMonitor.on('resume', restoreAfterSuspend)
   powerMonitor.on('unlock-screen', restoreAfterSuspend)
@@ -2897,9 +2952,11 @@ if (ownsSingleInstance) void app.whenReady().then(async () => {
     app.quit()
     return
   }
-  await activeController().initialize()
+  await measureStartup('controller-initialize', () => activeController().initialize())
   // 预热内核：DSH 子进程和 ACP 握手在启动阶段做完，第一次发言不用等冷启动。
-  void activeController().warmup().catch((error: unknown) => {
+  void measureStartup('dsh-warmup', () => activeController().warmup()).then(() => {
+    flushStartupTiming(dataRoot, app.getVersion())
+  }).catch((error: unknown) => {
     console.error('[warmup] DSH 预热失败:', error)
   })
   inboxWatcher = new InboxWatcher(path.join(dataRoot, 'inbox'), activeController())
@@ -2914,15 +2971,15 @@ if (ownsSingleInstance) void app.whenReady().then(async () => {
   panelDirection = panelPlacement === 'bottom' ? 'down' : 'up'
   const savedPanelSize = initialSettings.panelSize
   if (savedPanelSize) bubblePanelSize = { width: savedPanelSize.width, height: savedPanelSize.height }
-  await memory.initialize()
-  registerIpc()
+  await measureStartup('memory-initialize', () => memory.initialize())
+  measureStartupSync('register-ipc', () => registerIpc())
   // 启动只修缺失/失效的快捷方式；指向其他已存在版本的快捷方式保持不动。
-  repairShortcutsIfMissing(process.execPath)
+  measureStartupSync('shortcuts', () => repairShortcutsIfMissing(process.execPath))
   // 预加载缩放手柄悬浮窗，避免按下时因首次创建/加载出现空档。
   resizeGhostAt({ x: -2000, y: -2000 })
   resizeGhostAt(null)
-  avatarWindow = createAvatarWindow()
-  panelWindow = createPanelWindow()
+  avatarWindow = measureStartupSync('window-avatar', () => createAvatarWindow())
+  panelWindow = measureStartupSync('window-panel', () => createPanelWindow())
   // 预览实例默认把面板打开，省得每次手动点头像。等面板页面加载完再开，
   // 不用固定延时——固定 1.5 秒会赶在渲染层就绪之前调用，窗口留在透明态。
   if (process.env.DESKTOP_PET_PREVIEW_PANEL === '1' && panelWindow && !panelWindow.isDestroyed()) {
@@ -2930,7 +2987,7 @@ if (ownsSingleInstance) void app.whenReady().then(async () => {
     if (panelWindow.webContents.isLoading()) panelWindow.webContents.once('did-finish-load', openPreviewPanel)
     else openPreviewPanel()
   }
-  createTray()
+  measureStartupSync('tray', () => createTray())
   roastService.start()
   // 卡片不随启动弹出：第一次中键点人物才打开（余额），再点切吐槽。
   // 启动后自动检查一次更新；关掉自动检查就跳过。结果缓存在 UpdateService 里，
@@ -2965,6 +3022,8 @@ if (ownsSingleInstance) void app.whenReady().then(async () => {
   if (!process.argv.includes('--self-test')) {
     setTimeout(() => { void resumeEvolveTask() }, 2_000)
   }
+  // 启动流程走完先落一次内部统计；DSH 预热和自检完成时会再覆盖更新。
+  flushStartupTiming(dataRoot, app.getVersion())
 
   // 启动自检：打包脚本用 --self-test 启动新版本，结果落到 data/self-test，
   // 不弹额外窗口、不改用户设置；--self-test-exit 时跑完就退出。
@@ -3001,16 +3060,31 @@ if (ownsSingleInstance) void app.whenReady().then(async () => {
           }
         })
         console.log(`Self-test ${result.ok ? 'passed' : 'failed'} (${result.version})`)
-        // 日常重启的自检结果要发到当前对话里，不能只写 latest.json 让人去翻文件。
-        // 打包冒烟用的 --self-test 不写，避免污染用户会话。
+        markStartup('self-test')
+        flushStartupTiming(dataRoot, app.getVersion())
+        // 日常重启的自检结果要自己对自己发一条普通消息（不是系统提示），
+        // 让当前对话运行起来；同版本同结果已经在对话里就不再重复发。
         if (!process.argv.includes('--self-test')) {
           const failed = result.checks.filter((check) => !check.ok).map((check) => check.id)
           const summary = result.ok
             ? `重启自检通过：${result.version}，${result.checks.map((check) => `${check.id} 通过`).join('、')}。`
             : `重启自检失败：${result.version}，${failed.length ? failed.join('、') : '未知项'}。`
-          void activeController().appendSystemNotice(summary).catch((error: unknown) => {
-            console.error('Self-test notice failed:', error)
-          })
+          const controller = activeController()
+          let alreadyShown = false
+          try {
+            alreadyShown = controller.getSnapshot().timeline.some((entry) =>
+              entry.kind === 'user' && entry.text.includes(summary))
+          } catch {
+            alreadyShown = false
+          }
+          if (!alreadyShown) {
+            const name = controller.currentSettings().assistantName?.trim() || '小鲸'
+            const sender = { name, badge: name.slice(0, 1), target: name, side: 'internal' as const }
+            void controller.sendMessage(`[${name} → ${name}]\n${summary}`, [], 'queue', undefined, false, sender)
+              .catch((error: unknown) => {
+                console.error('Self-test message failed:', error)
+              })
+          }
         }
         if (process.argv.includes('--self-test-exit')) app.quit()
       })()
@@ -3087,7 +3161,7 @@ app.on('before-quit', (event) => {
   }).finally(async () => {
     await controller?.disposeAll().catch(() => undefined)
     wpsMcpService.close()
-    if (relaunchOnQuit) {
+    if (relaunchOnQuit && !packagedInstall) {
       try {
         app.relaunch(relaunchExecPath ? { execPath: relaunchExecPath } : undefined)
       } catch (error) {
@@ -3104,5 +3178,3 @@ app.on('before-quit', (event) => {
 app.on('window-all-closed', () => {
   if (!tray) app.quit()
 })
-
-

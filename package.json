@@ -1,6 +1,6 @@
 {
   "name": "desktop-resident-agent",
-  "version": "0.0.180",
+  "version": "0.0.193",
   "private": true,
   "license": "MIT",
   "author": "DesktopPetProject",
@@ -167,7 +167,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": false,
       "createStartMenuShortcut": true,
-      "runAfterFinish": true,
+    "runAfterFinish": false,
       "deleteAppDataOnUninstall": false,
       "include": "build/installer.nsh",
       "installerIcon": "src/renderer/assets/whale-tray-icon-pixel.ico",

@@ -53,12 +53,13 @@ export const PET_MCP_TOOLS: PetMcpToolDefinition[] = [
   },
   {
     name: 'conversations_send_message',
-    description: '向本应用里的另一个对话发送一条消息。仅在用户明确要求转达时使用；对方会像收到用户消息一样处理，可能触发它的模型回复并产生费用。target 用清单里的 id 或唯一标题。',
+    description: '向本应用里的另一个对话发送一条消息。仅在用户明确要求转达时使用；默认会触发对方的模型回复并产生费用。silent=true 时只作为背景追加，不触发回复，适合移交上下文。target 用清单里的 id 或唯一标题。',
     inputSchema: {
       type: 'object',
       properties: {
         target: { type: 'string', description: '目标对话的 id 或唯一标题' },
-        message: { type: 'string', description: '要转达的正文，最多 32000 字' }
+        message: { type: 'string', description: '要转达的正文，最多 32000 字' },
+        silent: { type: 'boolean', description: '只追加为背景，不触发目标对话的模型回复' }
       },
       required: ['target', 'message'],
       additionalProperties: false
@@ -307,6 +308,8 @@ export class PetMcpBridge {
   private planBridge: PlanBridge | undefined
   private winClient: WinMcpClient | undefined
   private deepseekKey: string | undefined
+  /** 分发版关闭自我进化工具；只有开发环境启用。 */
+  private evolveEnabled = true
   /** 联网搜索开关：关闭时搜索/抓取工具不再声明，调用也会被拒绝。 */
   webSearchEnabled = true
   readonly token = randomBytes(24).toString('hex')
@@ -325,7 +328,9 @@ export class PetMcpBridge {
   async toolList(): Promise<PetMcpToolDefinition[]> {
     // 联网搜索关闭时搜索/抓取工具不出现在列表里，模型不会先试一次再被拒。
     const staticTools = PET_MCP_TOOLS.filter((tool) =>
-      !tool.name.startsWith('win_') && (this.webSearchEnabled || !tool.name.startsWith('deepseek_')))
+      !tool.name.startsWith('win_') &&
+      (this.webSearchEnabled || !tool.name.startsWith('deepseek_')) &&
+      (this.evolveEnabled || !tool.name.startsWith('evolve_')))
     const client = this.winClient
     if (!client) return staticTools
     // 后端是懒启动的：以前只把 client 塞进来却没 start()，工具列表因此永远
@@ -364,6 +369,10 @@ export class PetMcpBridge {
 
   setEvolveBridge(bridge?: EvolveBridge): void {
     this.evolveBridge = bridge
+  }
+
+  setEvolveEnabled(enabled: boolean): void {
+    this.evolveEnabled = enabled
   }
 
   setApprovalBridge(bridge?: ApprovalBridge): void {
@@ -700,10 +709,11 @@ export class PetMcpBridge {
       }
       recent.push(now)
       this.sendHistory.set(target, recent)
-      const delivered = await this.conversationBridge.send(target, message)
+      const delivered = await this.conversationBridge.send(target, message, { silent: args.silent === true })
       return ok({ delivered: true, conversationId: delivered.id, title: delivered.title })
     }
     if (tool.startsWith('evolve_')) {
+      if (!this.evolveEnabled) return fail('分发版不提供自我进化工具。')
       const bridge = this.evolveBridge
       if (!bridge) return fail('自我进化通道尚未就绪。')
       if (!bridge.enabled()) return fail('只有「自我进化」审批模式可以使用这个工具。请让用户先在审批菜单里切换模式。')

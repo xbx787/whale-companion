@@ -24,8 +24,9 @@ export const EARLIER_STEP_GROUPS = 6;
 export const INITIAL_HISTORY_ENTRIES = 150;
 export const HISTORY_STEP_ENTRIES = 300;
 /** 回到对话底部时保留多少条已加载历史。以前这里直接清空，再往上翻要重新
- *  加载，滚动条会跳、消息会闪；保留一段既稳住了阅读位置，又给内存封顶。 */
-export const KEEP_HISTORY_ON_BOTTOM = 2000;
+ *  加载，滚动条会跳、消息会闪；保留一段既稳住了阅读位置，又给内存封顶。
+ *  长对话下 2000 条会让输入法每次按键都重建大量 React 元素，收到 600。 */
+export const KEEP_HISTORY_ON_BOTTOM = 600;
 
 /** Stable empty arrangement for the `?? []` fallback: a fresh array on every
  *  render would defeat the memo comparisons downstream. */

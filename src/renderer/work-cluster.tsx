@@ -1,7 +1,8 @@
 import { Fragment, memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TimelineEntry } from '../shared/contracts'
 import { toolLabel } from '../shared/tool-labels'
-import { thinkingDurationText, thinkingElapsedSeconds } from './thinking-item'
+import { formatDuration } from './duration'
+import { thinkingElapsedSeconds } from './thinking-item'
 import { toolArgumentPreview } from './tool-arguments'
 import { sameTimelineEntry, type TurnSegment } from './timeline-groups'
 
@@ -96,7 +97,7 @@ export function workFacts(items: TimelineEntry[], nowMs: number, running: boolea
 export function workFactsParts(facts: WorkFacts, running: boolean): string[] {
   const parts: string[] = []
   // 状态词后面空两格由 CSS 控制；这里按时长、操作数排列。
-  if (facts.elapsedSeconds !== null && facts.elapsedSeconds > 0) parts.push(thinkingDurationText(facts.elapsedSeconds))
+  if (facts.elapsedSeconds !== null && facts.elapsedSeconds > 0) parts.push(formatDuration(facts.elapsedSeconds))
   if (facts.toolCount > 0) parts.push(`共 ${facts.toolCount} 项操作`)
   return parts
 }
@@ -105,8 +106,8 @@ export function workFactsParts(facts: WorkFacts, running: boolean): string[] {
  *  the screen-reader label, which cannot rely on a mouse. */
 export function workFactsText(facts: WorkFacts): string {
   const parts: string[] = []
-  if (facts.elapsedSeconds !== null && facts.elapsedSeconds > 0) parts.push(`用时 ${thinkingDurationText(facts.elapsedSeconds)}`)
-  if (facts.thinkingSeconds > 0) parts.push(`思考 ${thinkingDurationText(facts.thinkingSeconds)}`)
+  if (facts.elapsedSeconds !== null && facts.elapsedSeconds > 0) parts.push(`用时 ${formatDuration(facts.elapsedSeconds)}`)
+  if (facts.thinkingSeconds > 0) parts.push(`思考 ${formatDuration(facts.thinkingSeconds)}`)
   if (facts.toolCount > 0) parts.push(`${facts.toolCount} 项操作`, facts.toolSummary)
   return parts.join('，')
 }
@@ -134,6 +135,7 @@ export const WorkCluster = memo(function WorkCluster({ items, running, renderEnt
   renderEntry: (entry: TimelineEntry, running: boolean) => ReactNode
 }) {
   const [open, setOpen] = useState(running)
+  const [nowMs, setNowMs] = useState(() => Date.now())
   // A fold made by hand sticks, live or not: the running row used to refuse
   // the click. Only the automatic fold at the end still closes it.
   const foldedByHandRef = useRef(false)
@@ -142,7 +144,14 @@ export const WorkCluster = memo(function WorkCluster({ items, running, renderEnt
     if (foldedByHandRef.current) return
     setOpen(running)
   }, [running])
-  const facts = workFacts(items, Date.now(), running)
+  // 运行中的时长要实时走：每 500ms 取一次当前时间，结束后停表。
+  useEffect(() => {
+    setNowMs(Date.now())
+    if (!running) return
+    const timer = window.setInterval(() => setNowMs(Date.now()), 500)
+    return () => window.clearInterval(timer)
+  }, [running])
+  const facts = workFacts(items, nowMs, running)
   const parts = workFactsParts(facts, running)
   const fullText = workFactsText(facts)
   const fold = () => {
@@ -158,7 +167,7 @@ export const WorkCluster = memo(function WorkCluster({ items, running, renderEnt
       <Chevron />
       <ClusterLabel running={running} label="work" />
       {parts.length > 0 && <span className="panel-cluster-facts">{parts.map((part) => <span key={part}>{part}</span>)}</span>}
-      <span className={`panel-cluster-state${running ? ' is-running' : ''}`} aria-hidden="true">{running ? null : '✓'}</span>
+      <span className={`panel-cluster-state${running ? ' is-running' : ''}`} aria-hidden="true" />
     </summary>
     <div className="panel-cluster-body">{items.map((entry, index) => <Fragment key={entry.id}>{renderEntry(entry, running && index === items.length - 1)}</Fragment>)}</div>
     {/* 展开时最底下的一行：箭头落在竖线的中轴上，点它把整段收起。
@@ -208,14 +217,13 @@ export const TurnProcess = memo(function TurnProcess({ segments, renderEntry, re
       <Chevron />
       <ClusterLabel running={false} label="thought" />
       {parts.length > 0 && <span className="panel-cluster-facts">{parts.map((part) => <span key={part}>{part}</span>)}</span>}
-      <span className="panel-cluster-state" aria-hidden="true">✓</span>
+      <span className="panel-cluster-state" aria-hidden="true" />
     </summary>
     <div className="panel-cluster-body">{segments.map((segment) => segment.kind === 'work'
       ? <WorkCluster key={segment.id} items={segment.items} running={false} renderEntry={renderEntry} />
       : segment.kind === 'user'
         ? <Fragment key={segment.entry.id}>{renderUser(segment.entry)}</Fragment>
-        : <Fragment key={segment.entry.id}>{renderNote(segment.entry)}</Fragment>)}
-    </div>
+        : <Fragment key={segment.entry.id}>{renderNote(segment.entry)}</Fragment>)}</div>
   </details>
 }, (prev, next) => prev.renderEntry === next.renderEntry && prev.renderNote === next.renderNote &&
   prev.renderUser === next.renderUser &&

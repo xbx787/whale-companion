@@ -1,7 +1,8 @@
-import { app, ipcMain } from 'electron'
+import { app, clipboard, ipcMain } from 'electron'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { publicSettings } from './secret-storage'
+import { BROWSER_MCP_INSTALL_PROMPT, browserMcpAvailability } from './dsh-web-policy'
 import type { SettingsIpcDeps } from './index'
 
 /** 设置窗口相关的 IPC。依赖由 index.ts 的 buildSettingsIpcDeps 注入，
@@ -49,6 +50,29 @@ export function registerSettingsIpc(deps: SettingsIpcDeps): void {
   ipcMain.handle('pet:settings:auto-update-state', (event) => {
     if (!deps.settingsTrusted(event)) throw new Error('无效的界面请求。')
     return deps.updateService.autoEnabled()
+  })
+  ipcMain.handle('pet:update:download', async (event) => {
+    if (!deps.settingsTrusted(event)) throw new Error('无效的界面请求。')
+    return deps.updateService.download((progress) => {
+      deps.settingsWindow?.webContents.send('pet:update:progress', progress)
+    })
+  })
+  ipcMain.handle('pet:update:install', (event, file: unknown) => {
+    if (!deps.settingsTrusted(event)) throw new Error('无效的界面请求。')
+    return deps.updateService.install(typeof file === 'string' ? file : '')
+  })
+  ipcMain.handle('pet:browser-mcp:status', (event) => {
+    if (!deps.settingsTrusted(event)) throw new Error('无效的界面请求。')
+    return browserMcpAvailability(path.join(deps.dataRoot, 'dsh-home'))
+  })
+  ipcMain.handle('pet:browser-mcp:copy-prompt', (event) => {
+    if (!deps.settingsTrusted(event)) return false
+    clipboard.writeText(BROWSER_MCP_INSTALL_PROMPT)
+    return true
+  })
+  ipcMain.handle('pet:settings:can-restart', (event) => {
+    if (!deps.settingsTrusted(event)) return false
+    return deps.canRestart
   })
   ipcMain.handle('pet:settings:get', async (event) => {
     if (!deps.settingsTrusted(event)) throw new Error('无效的界面请求。')

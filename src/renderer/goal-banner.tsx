@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AgentGoal } from '../shared/contracts'
+import { formatDuration } from './duration'
 import { IconClose, IconEdit, IconPlay, IconStop, IconTarget } from './icons'
 
 function GoalIcon() {
@@ -42,7 +43,7 @@ export function GoalBanner({ goal, onEdit, onPause, onClear, onContinue }: {
   const unverified = goal.phase === 'unverified'
   const paused = Boolean(goal.paused)
   const elapsed = Math.max(0, Math.floor((now - Date.parse(goal.startedAt)) / 1000))
-  const clock = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`
+  const clock = formatDuration(elapsed)
   return <div className={`panel-goal-banner${expanded ? ' is-expanded' : ''}${unverified ? ' is-unverified' : ''}${paused ? ' is-paused' : ''}`} aria-label="目标">
     <span className="panel-goal-banner-icon" aria-hidden="true"><GoalIcon /></span>
     <button type="button" className="panel-goal-banner-condition" aria-expanded={expanded}

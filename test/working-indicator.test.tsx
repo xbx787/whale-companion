@@ -27,6 +27,14 @@ describe('workingPhrase', () => {
     expect(workingPhrase({ sending: false, thinking: true, status: 'executing', tool: 'Bash', compacting: true, compactingAuto: true }))
       .toBe('正在自动压缩上下文')
   })
+
+  it('only says 正在下载 for real download commands, not curl probes', () => {
+    expect(workingPhrase({ sending: false, thinking: false, status: 'executing', tool: 'Bash', toolDetail: 'curl -s http://192.168.31.1:80' })).toBe('正在执行命令')
+    expect(workingPhrase({ sending: false, thinking: false, status: 'executing', tool: 'Bash', toolDetail: 'curl -o file.zip https://example.com/file.zip' })).toBe('正在下载')
+    expect(workingPhrase({ sending: false, thinking: false, status: 'executing', tool: 'Bash', toolDetail: 'wget https://example.com/file.zip' })).toBe('正在下载')
+    expect(workingPhrase({ sending: false, thinking: false, status: 'executing', tool: 'Bash', toolDetail: 'npm install' })).toBe('正在下载')
+    expect(workingPhrase({ sending: false, thinking: false, status: 'executing', tool: 'download_file' })).toBe('正在下载')
+  })
 })
 
 describe('WorkingIndicator', () => {

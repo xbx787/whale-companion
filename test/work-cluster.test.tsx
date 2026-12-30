@@ -63,6 +63,7 @@ describe('WorkCluster', () => {
     // A finished work stretch keeps its own label; the outer fold is the
     // thinking-chain row.
     expect(html).toContain('已工作')
+    expect(html).not.toContain('✓')
     expect(html).not.toContain('思维链')
     // The tool breakdown moved off the row: it is the hover title now.
     expect(html).not.toContain('title="思考 00:12')

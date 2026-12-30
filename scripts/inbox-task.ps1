@@ -34,7 +34,7 @@ $processName = 'Whale Companion Preview'
 $apps = @(Get-Process -Name $processName -ErrorAction SilentlyContinue)
 if ($apps.Count -eq 0) {
   Write-Log 'app not running, starting shortcut'
-  $shortcut = 'C:\Users\27926\Desktop\小鲸.lnk'
+  $shortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) '小鲸.lnk'
   if (Test-Path -LiteralPath $shortcut) {
     Start-Process -FilePath $shortcut
   } else {

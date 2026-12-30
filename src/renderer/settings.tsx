@@ -67,6 +67,11 @@ export function SettingsPage() {
   const [updateInfo, setUpdateInfo] = useState<UpdateStatus | null>(null)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
   const [autoUpdate, setAutoUpdate] = useState(true)
+  const [canRestart, setCanRestart] = useState(true)
+  const [browserMcp, setBrowserMcp] = useState<{ installed: boolean; script: string | null; browser: string | null } | null>(null)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadProgress, setDownloadProgress] = useState<{ receivedBytes: number; totalBytes: number } | null>(null)
+  const [downloadResult, setDownloadResult] = useState<{ ok: boolean; message: string; path?: string } | null>(null)
   const [eyeConfirm, setEyeConfirm] = useState(false)
   const [quitAction, setQuitAction] = useState<'restart' | 'quit' | null>(null)
   const [libraries, setLibraries] = useState<LibrarySnapshot>({ items: [], busy: false })
@@ -92,7 +97,14 @@ export function SettingsPage() {
 
   useEffect(() => {
     void window.whaleSettings.autoUpdateEnabled?.().then(setAutoUpdate).catch(() => undefined)
+    void window.whaleSettings.canRestart?.().then(setCanRestart).catch(() => undefined)
+    return window.whaleSettings.onUpdateDownloadProgress?.((progress) => setDownloadProgress(progress))
   }, [])
+
+  useEffect(() => {
+    if (tab !== 'about') return
+    void window.whaleSettings.browserMcpStatus?.().then(setBrowserMcp).catch(() => undefined)
+  }, [tab])
 
   // 打开「关于」就显示上次检查结果，不用再手动点一次。
   useEffect(() => {
@@ -1249,10 +1261,10 @@ export function SettingsPage() {
       </section>}
       {tab === 'about' && <section className="settings-section" role="tabpanel" id="settings-panel-about" aria-labelledby="settings-tab-about">
         <div className="settings-row">
-          <div className="settings-copy"><label>当前版本</label><p>小鲸 {version ? `v${version}` : '…'}。发布产物是便携目录包，更新时下载新版安装包覆盖旧目录即可，数据目录不受影响。</p></div>
+          <div className="settings-copy"><label>当前版本</label><p>小鲸 {version ? `v${version}` : '…'}。升级会保留数据目录；下载安装包后由你确认运行，不会自动重启。</p></div>
         </div>
         <div className="settings-row">
-          <div className="settings-copy"><label id="auto-update-label">自动检查更新</label><p>启动后自动查询一次新版本；发现后在这里和聊天面板提示，不会自动下载或替换文件。</p></div>
+          <div className="settings-copy"><label id="auto-update-label">自动检查更新</label><p>启动后自动查询一次新版本；发现后在这里和聊天面板提示，不会自动下载或重启。</p></div>
           <button type="button" role="switch" aria-labelledby="auto-update-label" aria-checked={autoUpdate}
             className={`settings-switch${autoUpdate ? ' is-on' : ''}`}
             onClick={() => { void window.whaleSettings.setAutoUpdate?.(!autoUpdate).then(setAutoUpdate).catch(() => undefined) }} />
@@ -1277,6 +1289,46 @@ export function SettingsPage() {
                 : 'https://github.com/xbx787/whale-companion/releases'
               void window.whaleSettings.openExternal?.(target)
             }}>访问 Release</button>
+            {updateInfo?.updateAvailable && <button type="button" disabled={downloading} onClick={() => {
+              setDownloading(true)
+              setDownloadProgress(null)
+              setDownloadResult(null)
+              void (window.whaleSettings.downloadUpdate?.() ?? Promise.resolve({ ok: false, message: '当前版本不支持下载更新。' }))
+                .then((result) => setDownloadResult(result))
+                .catch((cause) => setDownloadResult({ ok: false, message: errorMessage(cause) }))
+                .finally(() => setDownloading(false))
+            }}>{downloading ? '下载中…' : '下载安装包'}</button>}
+            {downloadResult?.ok && downloadResult.path && <button type="button" onClick={() => {
+              void (window.whaleSettings.installUpdate?.(downloadResult.path!) ?? Promise.resolve({ ok: false, message: '当前版本不支持运行安装包。' }))
+                .then((result) => setNotice({ text: result.message, error: !result.ok }))
+                .catch((cause) => setNotice({ text: errorMessage(cause), error: true }))
+            }}>运行安装包</button>}
+          </div>
+        </div>
+        {downloading && <div className="settings-row">
+          <div className="settings-copy"><label>下载进度</label><p>{downloadProgress
+            ? `${(downloadProgress.receivedBytes / 1024 / 1024).toFixed(1)} MB${downloadProgress.totalBytes > 0 ? ` / ${(downloadProgress.totalBytes / 1024 / 1024).toFixed(1)} MB` : ''}`
+            : '正在获取安装包…'}</p></div>
+        </div>}
+        {downloadResult && <div className="settings-row">
+          <div className="settings-copy"><label>下载结果</label><p>{downloadResult.message}</p></div>
+        </div>}
+        <div className="settings-row">
+          <div className="settings-copy">
+            <label>Browser MCP（浏览器操作）</label>
+            <p>{browserMcp?.installed
+              ? '已检测到安装。浏览器操作是可选能力。'
+              : '未安装。浏览器操作是可选能力，需要自行安装：复制安装提示词发给小鲸，由它按固定流程安装配置；安装到数据目录后升级不会被覆盖。'}
+              {browserMcp && !browserMcp.browser ? ' 未检测到 Edge 或 Chrome。' : ''}</p>
+          </div>
+          <div className="settings-voice-actions">
+            <button type="button" onClick={() => {
+              void window.whaleSettings.copyBrowserMcpPrompt?.().then((ok) => setNotice({
+                text: ok ? '已复制安装提示词，发给小鲸即可按流程安装配置。' : '复制失败。', error: !ok
+              })).catch((cause) => setNotice({ text: errorMessage(cause), error: true }))
+            }}>复制安装提示词</button>
+            <button type="button" onClick={() => { void window.whaleSettings.openExternal?.('https://www.npmjs.com/package/chrome-devtools-mcp') }}>包主页</button>
+            <button type="button" onClick={() => { void window.whaleSettings.openExternal?.('https://learn.microsoft.com/zh-cn/microsoft-edge/web-ai/devtools-mcp-server') }}>Edge 文档</button>
           </div>
         </div>
         {updateInfo && !updateInfo.updateAvailable && updateInfo.latest && <div className="settings-row">
@@ -1305,7 +1357,7 @@ export function SettingsPage() {
             </div>
           </div>
         : <div className="settings-quit-actions-row">
-            <button type="button" className="settings-quit-button" onClick={() => setQuitAction('restart')}>重启小鲸</button>
+            {canRestart && <button type="button" className="settings-quit-button" onClick={() => setQuitAction('restart')}>重启小鲸</button>}
             <button type="button" className="settings-quit-button" onClick={() => setQuitAction('quit')}>退出小鲸</button>
           </div>}
     </div>
@@ -1329,4 +1381,3 @@ if (typeof document !== 'undefined') {
   const mount = document.getElementById('root')
   if (mount) createRoot(mount).render(<SettingsPage />)
 }
-

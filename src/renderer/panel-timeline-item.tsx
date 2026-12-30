@@ -122,7 +122,7 @@ export const TimelineItem = memo(function TimelineItem({ entry, running = false,
       : <div className="panel-tool-empty">{status === 'running' ? '正在运行…' : '没有输出'}</div>;
     return <details className={`panel-tool-activity${status === 'running' ? ' is-running' : ''}`}
       open={toolOpened} onToggle={(event) => setToolOpened(event.currentTarget.open)}>
-      <summary aria-label={`${rowLabel}${argument ? ` ${argument}` : ''}${diff && rowDetail !== 'name' ? `，新增 ${diff.added} 行，删除 ${diff.removed} 行` : ''}，${status === 'error' ? '失败' : status === 'running' ? '执行中' : '已完成'}`}>
+      <summary className="panel-tool-summary" aria-label={`${rowLabel}${argument ? ` ${argument}` : ''}${diff && rowDetail !== 'name' ? `，新增 ${diff.added} 行，删除 ${diff.removed} 行` : ''}，${status === 'error' ? '失败' : status === 'running' ? '执行中' : '已完成'}`}>
         <ToolIcon name={name} />
         <code className={status === 'running' ? 'panel-live-label' : undefined} title={mcp ? `MCP：${mcp.server} / ${mcp.tool}` : undefined}>{rowLabel}</code>
         {argument && <span className="panel-tool-argument" title={/^([A-Za-z]:[\\/]|\/)/.test(rawArgument) ? '点击在右栏预览' : undefined}
@@ -132,11 +132,11 @@ export const TimelineItem = memo(function TimelineItem({ entry, running = false,
             event.stopPropagation();
             window.dispatchEvent(new CustomEvent('pet-preview-path', { detail: rawArgument }));
           }}>{argument}</span>}
-        <ToolElapsed startedAt={entry.tool?.startedAt} durationMs={entry.tool?.durationMs} running={status === 'running'} command={rowLabel === '执行命令'} />
         {diff && rowDetail !== 'name' && <span className="panel-tool-diff" aria-hidden="true">
           <span className="panel-tool-diff-add">+{diff.added}</span>
           {diff.removed > 0 && <span className="panel-tool-diff-del">−{diff.removed}</span>}
         </span>}
+        <ToolElapsed startedAt={entry.tool?.startedAt} durationMs={entry.tool?.durationMs} running={status === 'running'} command={rowLabel === '执行命令'} />
         {openImagePath && <button type="button" className="panel-tool-open-image" title="用系统默认程序打开原图" aria-label="查看原图"
           onClick={(event) => { event.preventDefault(); event.stopPropagation(); void petBridge().openPath(openImagePath); }}>查看原图</button>}
         {status === 'running' && killable
@@ -255,11 +255,11 @@ function routeTone(side: 'pc' | 'phone' | 'internal' | undefined, slot: 'from' |
 }
 
 /** Thinking entries get their own expandable row; everything else keeps the message layout. */
-export function EntryItem({ entry, running, onOpenImage, onKill, display }: { entry: TimelineEntry; running: boolean; onOpenImage?: (name: string, url: string) => void; onKill?: () => void; display: RowDisplay }) {
+export const EntryItem = memo(function EntryItem({ entry, running, onOpenImage, onKill, display }: { entry: TimelineEntry; running: boolean; onOpenImage?: (name: string, url: string) => void; onKill?: () => void; display: RowDisplay }) {
   return entry.kind === 'thinking'
     ? <ThinkingItem entry={entry} running={running} />
     : <TimelineItem entry={entry} running={running} onOpenImage={onOpenImage} onKill={onKill} display={display} />;
-}
+})
 
 
 

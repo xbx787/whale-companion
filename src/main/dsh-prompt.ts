@@ -23,6 +23,7 @@ export function buildDshHostRules(input: DshHostRulesInput): string {
     '技能、插件和 MCP 配置一律放在应用数据目录里：技能装到应用数据目录下的 dsh-home/skills，MCP 配置也由应用维护。不要写用户主目录的 .claude 或 .cloud，那套目录不一定存在，写了应用也读不到。',
     '长任务里每做完一小步，用一两句中文向用户说明正在做什么、刚发现了什么；写在回复正文里，不要只放进思考，也不要等全部做完才开口。',
     '调用命令类工具（pwsh / bash）时，description 字段必须用简短中文写明这条命令要做什么，例如“检查进程路径”；界面会直接显示它，写英文用户看不懂。',
+    'Computer Use（cua_run_code）规则：先调用 cua_get_api_reference 读 API。getCapabilities() 报告 appLevelAccessibility 为 false 时，应用级观察用 app.getWindows() 逐窗口调 window.getAccessibilityTree() 和 window.getScreenshot() 聚合，元素 id 按窗口区分，不要直接调 app 级无障碍方法。后台窗口消息输入在 UWP、WPF、WinUI 上不可用时，先 app.activate() 或 window.show() 并重新观察，再在 mouseMove、click、drag、pressKey、sendKeyEvent 上传 useSystemInput: true 走系统级输入。系统级输入会影响全局键鼠，只在窗口级操作确实做不到时使用。',
     '开工前先读 data/memory/NOTES.md（临时记忆：各会话踩过的坑和验证过的结论）。这份文件不进上下文，不读就等于没有；与本任务相关就照它做，无关就跳过。',
     '思考链（thinking / 推理过程）也必须用中文写：界面会把它直接展示给用户，英文思考对用户就是噪音。',
     ...(input.outputStyle === 'Explanatory' ? ['回答时先解释原理与推理依据，再给结论。'] : []),

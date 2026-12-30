@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { TimelineEntry } from '../shared/contracts'
 import { formatDuration } from './duration'
 import { MessageMarkdown } from './message-markdown'
@@ -13,7 +13,17 @@ export function thinkingElapsedSeconds(entry: Pick<TimelineEntry, 'time' | 'ende
 }
 
 export function thinkingDurationText(seconds: number): string {
-  return formatDuration(seconds)
+  // 不足一分钟按秒显示（45s），满一分钟再走 mm:ss。
+  const value = Math.max(0, Math.floor(seconds))
+  return value < 60 ? `${value}s` : formatDuration(value)
+}
+
+/** 思考中显示最近的一行思考内容（太长时只留末尾）。 */
+export function recentThoughtText(text?: string): string {
+  if (!text) return ''
+  const lines = text.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean)
+  const last = lines[lines.length - 1] ?? ''
+  return last.length > 80 ? `…${last.slice(-80)}` : last
 }
 
 function ThoughtIcon() {
@@ -32,6 +42,42 @@ export const ThinkingItem = memo(function ThinkingItem({ entry, running }: { ent
   // 而底部的工作指示同时显示「正在思考」。
   const streaming = !entry.endedAt
   const [open, setOpen] = useState(false)
+  // 思考内容逐字呈现：快照每 200ms 才更新一次，这里用 rAF 把新到的文字按帧补上，
+  // 看起来是逐字打出来，而不是每 200ms 跳一段。文本被替换（不是追加）时直接对齐。
+  const [shown, setShown] = useState(entry.text)
+  const shownRef = useRef(entry.text)
+  useEffect(() => {
+    if (!streaming) {
+      shownRef.current = entry.text
+      setShown(entry.text)
+      return
+    }
+    if (!entry.text.startsWith(shownRef.current)) {
+      shownRef.current = entry.text
+      setShown(entry.text)
+      return
+    }
+    if (shownRef.current.length >= entry.text.length) return
+    let frame = 0
+    let cancelled = false
+    const tick = (): void => {
+      if (cancelled) return
+      const target = entry.text
+      const current = shownRef.current
+      if (current.length >= target.length) return
+      const remaining = target.length - current.length
+      const step = Math.max(1, Math.min(6, Math.ceil(remaining / 10)))
+      const next = target.slice(0, current.length + step)
+      shownRef.current = next
+      setShown(next)
+      frame = window.requestAnimationFrame(tick)
+    }
+    frame = window.requestAnimationFrame(tick)
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(frame)
+    }
+  }, [entry.text, streaming])
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!streaming) {
@@ -50,10 +96,13 @@ export const ThinkingItem = memo(function ThinkingItem({ entry, running }: { ent
     <summary aria-label={`${label}${duration ? ` ${duration}` : ''}，单击${open ? '收起' : '展开'}思考内容`}>
       <ThoughtIcon />
       <span className={`panel-thought-label${streaming ? ' panel-live-label' : ''}`}>{label}</span>
+      <span className="panel-thought-recent">{recentThoughtText(entry.text)}</span>
       {duration && <span className="panel-thought-time">{duration}</span>}
       <span className={`panel-thought-state${streaming ? ' is-running' : ''}`} aria-hidden="true">{streaming ? null : '✓'}</span>
     </summary>
-    <MessageMarkdown text={entry.text} streaming={streaming} />
+    {streaming
+      ? <div className="panel-thought-text">{shown}</div>
+      : <MessageMarkdown text={entry.text} streaming={false} />}
   </details>
 }, (prev, next) => prev.running === next.running && prev.entry.text === next.entry.text &&
   prev.entry.time === next.entry.time && prev.entry.endedAt === next.entry.endedAt)

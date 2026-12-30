@@ -13,7 +13,8 @@ export interface ConversationTarget {
 
 export interface ConversationBridge {
   list: () => ConversationTarget[]
-  send: (target: string, text: string) => Promise<{ id: string; title: string }>
+  /** 转达一条消息。silent 为 true 时只追加为背景，不触发目标对话的模型回合。 */
+  send: (target: string, text: string, options?: { silent?: boolean }) => Promise<{ id: string; title: string }>
   /** 和面板顶栏的「+」同一个动作：新建一个空会话并切过去。 */
   create: () => Promise<{ id: string; title: string }>
   /** 重命名；target 可以是 id 或唯一标题。 */

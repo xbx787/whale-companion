@@ -531,14 +531,14 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
     preload('user', library?.settings.userAvatar);
     preload('assistant', library?.settings.assistantAvatar);
   }, [library?.settings.userAvatar, library?.settings.assistantAvatar]);
-  const rowDisplay: RowDisplay = {
+  const rowDisplay: RowDisplay = useMemo(() => ({
     showTimestamps: library?.settings.showMessageTimestamps ?? true,
     avatars: { user: library?.settings.userAvatar ?? null, assistant: library?.settings.assistantAvatar ?? null },
     personaAvatar: personaAvatarUrl(library?.settings.personaId),
     expandEditsByDefault: library?.settings.expandFileEditsByDefault === true,
     toolRowDetail: library?.settings.toolRowDetail ?? 'brief',
     workspace: snapshot?.workspace
-  };
+  }), [library?.settings.showMessageTimestamps, library?.settings.userAvatar, library?.settings.assistantAvatar, library?.settings.personaId, library?.settings.expandFileEditsByDefault, library?.settings.toolRowDetail, snapshot?.workspace]);
   // The stop action is defined lower in the component, but rows rendered
   // through renderEntry still need a stable callback. The ref carries the
   // latest stop closure without forcing every memoized row to re-render.
@@ -1845,30 +1845,8 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
       for (const name of events) window.removeEventListener(name, markActive, { capture: true });
     };
   }, [visible, panelBusy, autoCollapseMinutes]);
-  // 30fps 的呼吸式动效：扫光与脉冲点改用 CSS 变量推进，值每 1/30 秒走一步——
-  // 合成器只在步进的帧上提交新内容（60fps 时是每帧），dwm 的合成次数减半。
-  // 没有动效在跑时这个计时器根本不启动，变量停在各自的静止位。
-  useEffect(() => {
-    if (!active && !sendingCurrent) return;
-    const started = performance.now();
-    const tri = (now: number, period: number, offset: number): number => {
-      const t = ((((now - started + offset) % period) + period) % period) / period;
-      return t < 0.5 ? t * 2 : (1 - t) * 2;
-    };
-    const tick = (): void => {
-      const now = performance.now();
-      const root = document.documentElement.style;
-      // 状态灯和三个等待点都保持静止：不再逐帧改 pulse/bounce 变量。
-      root.setProperty('--panel-sweep-p', tri(now, 3400, 0).toFixed(3));
-      // 只有底部「正在执行」这一行的三点跳动；分组标题的圆点仍保持静止。
-      root.setProperty('--panel-bounce-p1', tri(now, 1200, 0).toFixed(3));
-      root.setProperty('--panel-bounce-p2', tri(now, 1200, -180).toFixed(3));
-      root.setProperty('--panel-bounce-p3', tri(now, 1200, -360).toFixed(3));
-    };
-    tick();
-    const timer = window.setInterval(tick, 33);
-    return () => window.clearInterval(timer);
-  }, [active, sendingCurrent]);
+  // 扫光与脉冲点改成纯 CSS 动画（合成器处理），不再用 JS 定时器逐帧改 CSS 变量。
+
   // Grouping and task extraction scan the whole history; with incremental
   // snapshots an unchanged timeline keeps its identity, so these memos let
   // every render that doesn't touch the timeline reuse the last result.
@@ -2041,9 +2019,16 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   const liveEntry = active ? timeline[timeline.length - 1] : undefined;
   const liveThinking = Boolean(liveEntry && liveEntry.kind === 'thinking' && !liveEntry.endedAt);
   let runningTool: string | undefined;
+  let runningToolDetail: string | undefined;
+  let runningToolOutput: string | undefined;
   for (let index = timeline.length - 1; index >= 0; index--) {
     const entry = timeline[index];
-    if (entry.kind === 'tool' && entry.tool?.status === 'running') { runningTool = entry.tool.name; break; }
+    if (entry.kind === 'tool' && entry.tool?.status === 'running') {
+      runningTool = entry.tool.name;
+      runningToolDetail = entry.tool.input;
+      runningToolOutput = entry.tool.output;
+      break;
+    }
   }
 
   useFeedAnchors({ feedRef, earlierAnchorRef, pendingJumpRef, followFeedRef, earlierGroups, olderEntriesLength: olderEntries.length, historyEntries, visibleGroups });
@@ -2373,6 +2358,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
               return <TurnBlock key={group.user.id} user={group.user} asides={[]} head={head} tail={tail} runAnchor={runAnchor} firstReplyId={firstReplyId} live={isLiveTurn} display={rowDisplay} showAsides={!sideExpanded} onOpenImage={openImageViewer} onKill={killTurn} onAvatarMenu={(event) => showTurnMenu(event, group.user.id, turnMenuTitle(group.user), isLiveTurn)} renderEntry={renderEntry} renderNote={renderNote} stats={{ entries: group.items, metrics: group.user.metrics ?? (index === latestTurnIndex && active ? snapshot?.taskMetrics : undefined), running: index === latestTurnIndex && active, showMissingUsage: index === latestTurnIndex && !active }} />;
             })}
             <WorkingIndicator sending={sendingCurrent} thinking={liveThinking} status={status} tool={runningTool}
+              toolDetail={runningToolDetail} toolOutput={runningToolOutput}
               compacting={Boolean(snapshot?.contextCompacting)} compactingAuto={Boolean(snapshot?.contextCompactingAuto)}
               startedAt={snapshot?.taskMetrics?.startedAt} />
             {snapshot?.proposal && (

@@ -601,6 +601,19 @@ export interface UpdateStatus {
   message: string
 }
 
+export interface UpdateDownloadProgress {
+  receivedBytes: number
+  totalBytes: number
+}
+
+export interface UpdateDownloadResult {
+  ok: boolean
+  message: string
+  path?: string
+  sha256?: string
+  bytes?: number
+}
+
 /** 本地语音模型：包内只带引擎，模型按需下载。 */
 export interface VoiceModelStatus {
   state: 'missing' | 'downloading' | 'ready' | 'error'

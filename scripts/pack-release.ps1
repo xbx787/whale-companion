@@ -32,7 +32,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Type check failed.' }
 & npm test
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 # DSH 运行时补丁（ACP session/steer）：vendor 副本被重装覆盖时靠这一步恢复。
-& node scripts/patch-dsh-runtime.cjs
+& node scripts/patch-dsh-runtime-030.cjs
 if ($LASTEXITCODE -ne 0) { throw 'DSH runtime patch failed.' }
 & node scripts/audit-active-avatar-assets.cjs
 if ($LASTEXITCODE -ne 0) { throw 'Active avatar assets failed quality audit.' }
@@ -62,6 +62,8 @@ $env:ASAR_ARCHIVE = Join-Path $releaseDir 'win-unpacked\resources\app.asar'
 if ($LASTEXITCODE -ne 0) { throw 'Packaged app verification failed.' }
 
 $unpacked = Join-Path $releaseDir 'win-unpacked'
+# 浏览器 MCP 不再随包分发：由用户在设置里复制安装提示词自行安装到数据目录
+# browser-mcp（或全局 npm）；应用升级不会覆盖数据目录。
 # electronDist 里如果混进测试用的 exe 副本，electron-builder 会原样复制进安装目录，
 # 每个副本约 235MB。安装目录顶层只保留主程序。
 foreach ($extraExe in Get-ChildItem -LiteralPath $unpacked -Filter '*.exe' -ErrorAction SilentlyContinue |
@@ -152,6 +154,3 @@ if (Test-Path -LiteralPath $dshRoot) {
 }
 
 Write-Output "Release ready: $releaseDir"
-
-
-

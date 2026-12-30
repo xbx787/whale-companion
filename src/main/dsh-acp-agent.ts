@@ -29,10 +29,11 @@ import { resolveDeepSeekToolsKey } from './deepseek-tools'
 import { buildPersona } from './persona'
 import { toolLabel } from '../shared/tool-labels'
 import { syncDshSkills } from './dsh-skills'
-import { syncDshAcpModelPatch, syncDshCompactPatch, syncDshGoalToolPatch, syncDshPwshPatch, syncDshWebPatch } from './dsh-web-policy'
+import { markStartup, recordStartupDuration } from './startup-timing'
+import { syncDshAcpModelPatch, syncDshBrowserMcpPatch, syncDshCompactPatch, syncDshCuaMcpPatch, syncDshGoalToolPatch, syncDshPermissionPatch, syncDshPwshPatch, syncDshWebPatch } from './dsh-web-policy'
 import { normalizeDshModel } from './dsh-model'
 import { buildDshHostRules } from './dsh-prompt'
-import { findDshSessionLog, readDshSessionUsage, subtractUsage, type DshSessionUsage } from './dsh-session-log'
+import { findDshSessionLog, readDshSessionUsageAsync, subtractUsage, type DshSessionUsage } from './dsh-session-log'
 import type { PetMcpBridge } from './pet-mcp-server'
 import type { DshAcpNotification, DshAcpPromptBlock, DshAcpRuntime, DshAcpServerRequest } from './dsh-acp-runtime'
 
@@ -266,9 +267,32 @@ export class DshAcpAgentClient implements ModelClient {
    *  传了会话 id 就恢复它：client 冷启动时 sessionId 为 null，直接 newSession
    *  会让首轮丢掉原会话的上下文。 */
   async warmup(sdkSessionId?: string | null): Promise<void> {
+    // 预热会先启动 DSH 进程；进程启动时就读 cordis.patch.yml，所以补丁必须在
+    // start() 之前写好，否则首次启动会漏掉 mcp-cua / 权限预设，要等下一轮重建。
+    this.syncProfilePatches()
+    const startedAt = Date.now()
     await this.runtime.start()
+    recordStartupDuration('dsh-acp-initialize', Date.now() - startedAt)
+    markStartup('dsh-acp-initialize')
     // 会话也在启动阶段建好，第一条消息不用再走一次 new/resume 握手。
+    const sessionStartedAt = Date.now()
     await this.ensureSession(this.sessionId ?? sdkSessionId ?? null)
+    recordStartupDuration('dsh-session-resume', Date.now() - sessionStartedAt)
+    markStartup('dsh-session-resume')
+  }
+
+  /** 把模型、命令执行、权限预设、官方 Computer Use 的 patch 写进 profile。 */
+  private syncProfilePatches(): void {
+    try {
+      syncDshAcpModelPatch(this.options.dshHome, this.provider, this.model, this.providerBaseUrl)
+      syncDshPwshPatch(this.options.dshHome)
+      syncDshPermissionPatch(this.options.dshHome, this.planMode ? 'read-only' : this.permissionForMode(this.approvalMode))
+      const dshBinPath = typeof this.options.runtime.binPath === 'function' ? this.options.runtime.binPath() : ''
+      if (dshBinPath) syncDshCuaMcpPatch(this.options.dshHome, dshBinPath)
+      syncDshBrowserMcpPatch(this.options.dshHome)
+    } catch (error) {
+      throw new Error(`无法写入 DSH 模型配置：${error instanceof Error ? error.message : String(error)}`)
+    }
   }
 
   private applyPersona(): void {
@@ -331,22 +355,22 @@ export class DshAcpAgentClient implements ModelClient {
     this.runtime.setPermissionMode(this.planMode ? 'read-only' : this.permissionForMode(this.approvalMode))
     // DSH 在 initialize 握手时就用 profile 默认模型判断图片能力；必须在进程
     // 启动前把模型钉到目录里的 id，否则会回 image:false。
-    try {
-      syncDshAcpModelPatch(this.options.dshHome, this.provider, this.model, this.providerBaseUrl)
-      syncDshPwshPatch(this.options.dshHome)
-    } catch (error) {
-      throw new Error(`无法写入 DSH 模型配置：${error instanceof Error ? error.message : String(error)}`)
-    }
+    this.syncProfilePatches()
     await this.runtime.start()
     const sessionId = await this.ensureSession(sdkSessionId)
     // Baseline this session's durable token counters before the new turn, so
     // a resumed transcript is not billed as if this turn produced it.
     const baselineLog = findDshSessionLog(this.options.dshHome, sessionId)
     this.lastSessionUsage = baselineLog
-      ? readDshSessionUsage(baselineLog)
+      ? await readDshSessionUsageAsync(baselineLog)
       : { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 }
     this.usageLogSize = -1
     await this.applySessionOptions(sessionId)
+    // 0.3.0 的 defaultPreset 只影响新会话；旧会话的 permission/preset 记录在会话日志里，
+    // 每次发送前显式切到当前审批模式，否则 workspace-write 会一直限制子进程。
+    if (typeof this.runtime.setPermission === 'function') {
+      await this.runtime.setPermission(sessionId, this.planMode ? 'read-only' : this.permissionForMode(this.approvalMode)).catch(() => undefined)
+    }
 
     // 一轮的累计用量：DSH 日志只给增量，这里累加后交给界面。轮中每秒读一次，
     // 中途停止时界面上也能留下已经产生的真实用量，而不是“未记录”。
@@ -379,16 +403,22 @@ export class DshAcpAgentClient implements ModelClient {
 
     let interrupted = false
     const startedAt = Date.now()
-    // 与 Claude 路径同一口径：只累计真正在流式生成的时间，间隔超过 1.5 秒
-    // （工具执行、等待用户、审批）就不计入。速率 = 输出 token ÷ 这个时长。
+    // 只累计真正在流式生成的时间：工具调用、审批、停顿都会结束当前区间，
+    // 工具执行时间不计入。速率 = 输出 token ÷ 这个时长。
     let generationActiveMs = 0
+    let generationStartedAt: number | undefined
     let lastGenerationAt: number | undefined
+    const flushGeneration = (): void => {
+      if (generationStartedAt !== undefined && lastGenerationAt !== undefined) {
+        generationActiveMs += Math.max(0, lastGenerationAt - generationStartedAt)
+      }
+      generationStartedAt = undefined
+      lastGenerationAt = undefined
+    }
     const noteGenerationDelta = (): void => {
       const now = Date.now()
-      if (lastGenerationAt !== undefined) {
-        const gap = now - lastGenerationAt
-        if (gap >= 0 && gap <= 1_500) generationActiveMs += gap
-      }
+      if (lastGenerationAt !== undefined && now - lastGenerationAt > 1_500) flushGeneration()
+      if (generationStartedAt === undefined) generationStartedAt = now
       lastGenerationAt = now
     }
     const messageTexts = new Map<number, string>()
@@ -445,6 +475,7 @@ export class DshAcpAgentClient implements ModelClient {
         noteGenerationDelta()
         if (next) onThinking?.(next, thoughtSegment)
       } else if (kind === 'tool_call') {
+        flushGeneration()
         lastToolSegment = messageSegment
         const toolCallId = textValue(update.toolCallId)
         const title = textValue(update.title) || 'unknown_tool'
@@ -463,6 +494,7 @@ export class DshAcpAgentClient implements ModelClient {
           input: update.rawInput === undefined ? undefined : input
         })
       } else if (kind === 'tool_call_update') {
+        flushGeneration()
         const toolCallId = textValue(update.toolCallId)
         const status = textValue(update.status)
         if (status !== 'completed' && status !== 'failed') return
@@ -544,6 +576,7 @@ export class DshAcpAgentClient implements ModelClient {
       if (signal.aborted) interrupted = true
       else throw error
     } finally {
+      flushGeneration()
       clearInterval(usageTimer)
       this.busy = false
       // 取消/异常结束时 DSH 可能不再回 tool_call_update；这里主动收尾，
@@ -590,7 +623,7 @@ export class DshAcpAgentClient implements ModelClient {
           return null
         }
         if (size >= 0) this.usageLogSize = size
-        const current = readDshSessionUsage(log)
+        const current = await readDshSessionUsageAsync(log)
         if (current.total > this.lastSessionUsage.total) {
           const delta = subtractUsage(current, this.lastSessionUsage)
           this.lastSessionUsage = current
@@ -789,12 +822,19 @@ export class DshAcpAgentClient implements ModelClient {
 
   setApprovalMode(mode: ApprovalMode): boolean {
     this.approvalMode = mode
+    // 权限预设写在 profile 的 patch 里，下一次 respond() 启动新进程时生效。
+    try {
+      syncDshPermissionPatch(this.options.dshHome, this.planMode ? 'read-only' : this.permissionForMode(mode))
+    } catch { /* 写盘失败不阻断切换 */ }
     // 不在这里关闭进程：DSH 的沙箱预设是进程级 env，下一次 respond()
     // 在真正发 prompt 前才需要换进程。切模式本身不应该打断/关闭当前进程。
     // 计划模式同时交给 DSH 的 planMode 服务：模型会拿到计划提示和
     // exit_plan_mode 工具，退出时的问题再经 session/question 回到面板。
     if (this.sessionId) {
       void this.runtime.setPlan(this.sessionId, mode === 'read-only').catch(() => undefined)
+      if (typeof this.runtime.setPermission === 'function') {
+        void this.runtime.setPermission(this.sessionId, this.permissionForMode(mode)).catch(() => undefined)
+      }
     }
     return true
   }
@@ -1028,6 +1068,7 @@ export class DshAcpAgentClient implements ModelClient {
       })
       task.timeline = timeline.slice(-40)
       task.lastToolName = toolName
+      task.toolUses = (task.toolUses ?? 0) + 1
       this.publishSubagentTasks()
       return
     }

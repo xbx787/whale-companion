@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { syncDshAcpModelPatch, syncDshCompactPatch, syncDshGoalToolPatch, syncDshWebPatch } from '../src/main/dsh-web-policy'
+import { BROWSER_MCP_INSTALL_PROMPT, browserMcpAvailability, syncDshAcpModelPatch, syncDshBrowserMcpPatch, syncDshCompactPatch, syncDshCuaMcpPatch, syncDshGoalToolPatch, syncDshWebPatch } from '../src/main/dsh-web-policy'
 
 const root = path.join(process.cwd(), '.cache', 'tests', `dsh-web-policy-${randomUUID()}`)
 const patchFile = path.join(root, 'cordis.patch.yml')
@@ -147,5 +147,104 @@ describe('DSH 联网搜索开关', () => {
     expect(text.match(/- id: tool-goal/gu)).toHaveLength(1)
     expect(text).toContain('- id: tool-web')
     expect(text).toContain('thresholdRatio: 0.7')
+  })
+})
+
+describe('DSH Computer Use 系统级输入与浏览器 MCP', () => {
+  it('给 cua-mcp profile 写完整 provider 配置，开启系统级输入且不叠加', async () => {
+    const profile = path.join(root, 'profiles', 'acp')
+    await fs.mkdir(profile, { recursive: true })
+    await fs.writeFile(path.join(profile, 'package.json'), '{}\n', 'utf8')
+    await fs.writeFile(path.join(profile, 'cordis.patch.yml'), '- id: user-row\n  disabled: true\n', 'utf8')
+
+    syncDshCuaMcpPatch(root, 'D:\\dsh\\bin.js')
+    syncDshCuaMcpPatch(root, 'D:\\dsh\\bin.js')
+
+    const acp = await fs.readFile(path.join(profile, 'cordis.patch.yml'), 'utf8')
+    expect(acp).toContain('- id: user-row')
+    expect(acp).toContain('- id: mcp-cua')
+    expect(acp).toContain("DSH_CUA_CONSENT: 'allow'")
+    expect(acp).toContain(`DSH_HOME: '${root}'`)
+    expect(acp.match(/- id: mcp-cua/gu)).toHaveLength(1)
+
+    const cua = await fs.readFile(path.join(root, 'profiles', 'cua-mcp', 'cordis.patch.yml'), 'utf8')
+    expect(cua).toContain('- id: cua-mcp-provider-windows')
+    expect(cua).toContain('agentPreset: ptc')
+    expect(cua).toContain('longEdge: 2048')
+    expect(cua).toContain('maxBytes: 2097152')
+    expect(cua).toContain('blockSystemInput: false')
+    expect(cua).toContain('requireSystemInputApproval: false')
+    expect(cua.match(/- id: cua-mcp-provider-windows/gu)).toHaveLength(1)
+  })
+
+  it('浏览器 MCP 写进主会话 ACP profile，带隔离参数并关闭遥测', async () => {
+    const profile = path.join(root, 'profiles', 'acp')
+    await fs.mkdir(profile, { recursive: true })
+    await fs.writeFile(path.join(profile, 'package.json'), '{}\n', 'utf8')
+    await fs.writeFile(path.join(profile, 'cordis.patch.yml'), '- id: user-row\n  disabled: true\n', 'utf8')
+
+    const options = { script: 'C:\\mcp\\chrome-devtools-mcp.js', node: 'C:\\nodejs\\node.exe', executable: 'C:\\Edge\\msedge.exe' }
+    syncDshBrowserMcpPatch(root, options)
+    syncDshBrowserMcpPatch(root, options)
+
+    const text = await fs.readFile(path.join(profile, 'cordis.patch.yml'), 'utf8')
+    expect(text).toContain('- id: user-row')
+    expect(text).toContain('- id: mcp-browser')
+    expect(text).toContain('serverName: browser')
+    expect(text).toContain("transport: stdio")
+    expect(text).toContain("command: 'C:\\nodejs\\node.exe'")
+    expect(text).toContain("'--executablePath=C:\\Edge\\msedge.exe'")
+    expect(text).toContain("'--isolated'")
+    expect(text).toContain("'--no-usage-statistics'")
+    expect(text).toContain("'--no-performance-crux'")
+    expect(text).toContain("CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: '1'")
+    expect(text).toContain("CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: '1'")
+    expect(text).toContain('toolCallTimeoutMs: 120000')
+    expect(text.match(/- id: mcp-browser/gu)).toHaveLength(1)
+
+    syncDshBrowserMcpPatch(root, { ...options, userDataDir: 'D:\\browser-profile' })
+    const persistent = await fs.readFile(path.join(profile, 'cordis.patch.yml'), 'utf8')
+    expect(persistent).toContain("'--userDataDir=D:\\browser-profile'")
+    expect(persistent).not.toContain("'--isolated'")
+  })
+
+  it('浏览器探测不到时移除托管块，保留用户手写行', async () => {
+    const profile = path.join(root, 'profiles', 'acp')
+    await fs.mkdir(profile, { recursive: true })
+    await fs.writeFile(path.join(profile, 'package.json'), '{}\n', 'utf8')
+    await fs.writeFile(path.join(profile, 'cordis.patch.yml'), '- id: user-row\n  disabled: true\n', 'utf8')
+
+    syncDshBrowserMcpPatch(root, { script: 'C:\\mcp\\x.js', node: 'C:\\nodejs\\node.exe', executable: 'C:\\Edge\\msedge.exe' })
+    syncDshBrowserMcpPatch(root, { enabled: false })
+    const text = await fs.readFile(path.join(profile, 'cordis.patch.yml'), 'utf8')
+    expect(text).toContain('- id: user-row')
+    expect(text).not.toContain('mcp-browser')
+  })
+
+  it('用户自己写了 mcp-browser 时保留用户配置，不写托管块', async () => {
+    const profile = path.join(root, 'profiles', 'acp')
+    await fs.mkdir(profile, { recursive: true })
+    await fs.writeFile(path.join(profile, 'package.json'), '{}\n', 'utf8')
+    await fs.writeFile(path.join(profile, 'cordis.patch.yml'),
+      '- insert:\n    - id: mcp-browser\n      name: my-browser-mcp\n      config:\n        command: my-custom-node\n', 'utf8')
+
+    syncDshBrowserMcpPatch(root, { script: 'C:\\mcp\\x.js', node: 'C:\\nodejs\\node.exe', executable: 'C:\\Edge\\msedge.exe' })
+    const text = await fs.readFile(path.join(profile, 'cordis.patch.yml'), 'utf8')
+    expect(text).toContain('my-custom-node')
+    expect(text).not.toContain('小鲸：浏览器操作')
+  })
+
+  it('检测用户自行安装到数据目录 browser-mcp 的脚本，并给出固定安装提示词', async () => {
+    const home = path.join(root, 'dsh-home')
+    const script = path.join(root, 'browser-mcp', 'build', 'src', 'bin', 'chrome-devtools-mcp.js')
+    await fs.mkdir(path.dirname(script), { recursive: true })
+    await fs.writeFile(script, '// test\n', 'utf8')
+
+    const status = browserMcpAvailability(home)
+    expect(status.installed).toBe(true)
+    expect(status.script).toBe(script)
+    expect(BROWSER_MCP_INSTALL_PROMPT).toContain('chrome-devtools-mcp')
+    expect(BROWSER_MCP_INSTALL_PROMPT).toContain('npmmirror')
+    expect(BROWSER_MCP_INSTALL_PROMPT).toContain('browser-mcp')
   })
 })

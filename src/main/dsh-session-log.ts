@@ -8,8 +8,9 @@
  *  decompresses each frame in order.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { zstdDecompressSync } from 'node:zlib'
+import { zstdDecompress, zstdDecompressSync } from 'node:zlib'
 
 const ZSTD_MAGIC = 0xfd2fb528
 const MAX_LOG_BYTES = 64 * 1024 * 1024
@@ -75,16 +76,9 @@ function decodeLog(buffer: Buffer): string {
   return parts.join('')
 }
 
-export function readDshSessionUsage(file: string): DshSessionUsage {
-  let buffer: Buffer
-  try {
-    buffer = readFileSync(file)
-    if (buffer.length > MAX_LOG_BYTES) return { ...EMPTY_USAGE }
-  } catch {
-    return { ...EMPTY_USAGE }
-  }
+function parseUsage(text: string): DshSessionUsage {
   const usage: DshSessionUsage = { ...EMPTY_USAGE }
-  for (const line of decodeLog(buffer).split(/\r?\n/u)) {
+  for (const line of text.split(/\r?\n/u)) {
     if (!line.trim()) continue
     let event: Record<string, unknown>
     try {
@@ -112,6 +106,57 @@ export function readDshSessionUsage(file: string): DshSessionUsage {
     usage.total += total
   }
   return usage
+}
+
+export function readDshSessionUsage(file: string): DshSessionUsage {
+  let buffer: Buffer
+  try {
+    buffer = readFileSync(file)
+    if (buffer.length > MAX_LOG_BYTES) return { ...EMPTY_USAGE }
+  } catch {
+    return { ...EMPTY_USAGE }
+  }
+  return parseUsage(decodeLog(buffer))
+}
+
+function decompressAsync(buffer: Buffer): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    zstdDecompress(buffer, (error, result) => {
+      if (error) reject(error)
+      else resolve(result)
+    })
+  })
+}
+
+async function decodeLogAsync(buffer: Buffer): Promise<string> {
+  if (buffer.length < 4 || buffer.readUInt32LE(0) !== ZSTD_MAGIC) {
+    return buffer.toString('utf8')
+  }
+  const parts: string[] = []
+  let offset = 0
+  while (offset + 4 <= buffer.length && buffer.readUInt32LE(offset) === ZSTD_MAGIC) {
+    const length = frameLength(buffer, offset)
+    if (length <= 0 || offset + length > buffer.length) break
+    try {
+      parts.push((await decompressAsync(buffer.subarray(offset, offset + length))).toString('utf8'))
+    } catch {
+      break
+    }
+    offset += length
+  }
+  return parts.join('')
+}
+
+/** 异步版：轮中每 3 秒读一次会话日志时用，避免同步解压阻塞主进程（输入法/鼠标卡顿）。 */
+export async function readDshSessionUsageAsync(file: string): Promise<DshSessionUsage> {
+  let buffer: Buffer
+  try {
+    buffer = await readFile(file)
+    if (buffer.length > MAX_LOG_BYTES) return { ...EMPTY_USAGE }
+  } catch {
+    return { ...EMPTY_USAGE }
+  }
+  return parseUsage(await decodeLogAsync(buffer))
 }
 
 /** Finds `<DSH_HOME>/sessions/<encoded-cwd>/<sessionId>/session.v4.jsonl*`. */

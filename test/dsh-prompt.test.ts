@@ -21,6 +21,9 @@ describe('DSH 宿主规则', () => {
     expect(rules).toContain('直接用文字提问')
     expect(rules).toContain('不要调用 create_goal')
     expect(rules).toContain('每做完一小步')
+    expect(rules).toContain('cua_get_api_reference')
+    expect(rules).toContain('appLevelAccessibility')
+    expect(rules).toContain('useSystemInput: true')
   })
 
   it('输出风格和追加指令按需拼入', () => {

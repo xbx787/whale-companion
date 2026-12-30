@@ -357,7 +357,7 @@ export class ConversationController {
     // conversations MCP tools.
     runtime.setConversationBridge({
       list: () => this.listConversationTargets(),
-      send: (target, text, sourceId) => this.sendToConversation(target, text, sourceId),
+      send: (target, text, sourceId, options) => this.sendToConversation(target, text, sourceId, options),
       // 和面板「+」同一个动作：新建空会话并切过去。
       create: async () => {
         const record = await this.createConversation()
@@ -595,15 +595,6 @@ export class ConversationController {
       if (!record || record.archivedAt !== null) return
       await this.store.updateConversation(id, { goal })
     }).catch((error: unknown) => this.onBackgroundError(error))
-  }
-
-  /** 把一条系统消息写进当前会话并落盘：重启自检结果要能在对话里看到。 */
-  async appendSystemNotice(text: string): Promise<void> {
-    const id = this.activeId
-    if (!id) return
-    const runtime = await this.ensureRuntime(id)
-    runtime.appendSystemNotice(text)
-    await this.persistConversation(id)
   }
 
   private emit(): void {
@@ -1182,8 +1173,21 @@ export class ConversationController {
       // 先切显示，active 标记异步落盘：切换的体感不能被写 library.json 拖住。
       const record = await this.setDisplayed(id)
       void this.store.setActiveConversation(id).catch(() => undefined)
+      // 切换后异步预热目标会话的内核：首次发送不用再等 DSH 进程和 MCP 服务冷启动。
+      void this.warmupConversation(id, record)
       return record
     })
+  }
+
+  /** 切换会话后异步预热：失败静默，发送时会重试并给出真实错误。 */
+  private async warmupConversation(id: string, record?: ConversationRecord): Promise<void> {
+    try {
+      const runtime = await this.ensureRuntime(id, record)
+      if (runtime.isRunning()) return
+      await runtime.warmup()
+    } catch {
+      // 预热失败不阻断切换。
+    }
   }
 
   async renameConversation(id: string, title: string): Promise<ConversationRecord> {
@@ -1755,7 +1759,7 @@ export class ConversationController {
     return matches[0]
   }
 
-  async sendToConversation(target: string, text: string, sourceConversationId?: string): Promise<{ id: string; title: string }> {
+  async sendToConversation(target: string, text: string, sourceConversationId?: string, options?: { silent?: boolean }): Promise<{ id: string; title: string }> {
     await this.initialize()
     const library = this.library
     if (!library) throw new ConversationStoreError('NOT_FOUND', '会话库尚未就绪。')
@@ -1775,6 +1779,12 @@ export class ConversationController {
       ? { name: source.title, badge: source.title.slice(0, 1), target: destination.title, side: 'internal' as const }
       : undefined
     const body = source ? `[${source.title} → ${destination.title}]\n${clean}` : clean
+    // 移交场景只要背景，不要让目标对话立刻跑一轮：它会在空会话里
+    // 自己去找上下文，看起来像在继续原对话。
+    if (options?.silent) {
+      await this.appendExternalMessage(body, sender, destination.id)
+      return { id: destination.id, title: destination.title }
+    }
     await this.sendMessage(body, [], 'queue', destination.id, false, sender)
     return { id: destination.id, title: destination.title }
   }

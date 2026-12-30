@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   MEMORY_DOCUMENT_SEED,
   appendMemoryNote,
+  builtinMemoryBlock,
   memoryDocumentBlock,
   memoryDocumentPath,
   readMemoryDocument,
@@ -38,10 +39,13 @@ describe('memory document', () => {
     expect(readMemoryDocument()).toContain('不要擅自打包或重启')
   })
 
-  it('does not inject a file that only has the skeleton', () => {
+  it('always injects the built-in memory, and skips a personal file that only has the skeleton', () => {
     seedMemoryDocument(dataRoot())
     expect(readMemoryDocument()).toContain('# 小鲸的长期记忆')
-    expect(memoryDocumentBlock()).toBe('')
+    const block = memoryDocumentBlock()
+    expect(block).toContain('内置默认记忆')
+    expect(block).toContain('不可修改')
+    expect(block).not.toContain('用户自己的约定')
   })
 
   it('injects rules as hard requirements, ahead of background facts', () => {
@@ -51,6 +55,7 @@ describe('memory document', () => {
     writeFileSync(file, '# 小鲸的长期记忆\n\n## 必须遵守\n- 不要擅自打包或重启。\n', 'utf8')
 
     const block = memoryDocumentBlock()
+    expect(block).toContain('内置默认记忆')
     expect(block).toContain('长期记忆')
     expect(block).toContain('对所有对话生效')
     expect(block).toContain('不要擅自打包或重启')
@@ -72,7 +77,7 @@ describe('memory document', () => {
     const file = memoryDocumentPath()!
     writeFileSync(file, `## 必须遵守\n- ${'长'.repeat(7_000)}\n`, 'utf8')
     const block = memoryDocumentBlock()
-    expect(block.length).toBeLessThan(6_400)
+    expect(block.length).toBeLessThan(builtinMemoryBlock().length + 6_400)
     expect(block).toContain('已截断')
   })
 
@@ -101,7 +106,9 @@ describe('memory document', () => {
   it('stays silent when no path is configured', () => {
     setMemoryDocumentPath(null)
     expect(readMemoryDocument()).toBe('')
-    expect(memoryDocumentBlock()).toBe('')
+    const block = memoryDocumentBlock()
+    expect(block).toContain('内置默认记忆')
+    expect(block).not.toContain('用户自己的约定')
     expect(appendMemoryNote('记一条').added).toBe(false)
   })
 })

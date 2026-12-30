@@ -19,7 +19,7 @@
   border: 1px solid rgba(184, 209, 255, .28);
   border-radius: 18px;
   color: #edf3ff;
-  background: linear-gradient(155deg, rgba(38, 65, 125, .97), rgba(21, 39, 83, .96) 45%, rgba(11, 26, 61, .96));
+  background: linear-gradient(155deg, rgba(48, 78, 144, .97), rgba(30, 52, 102, .96) 45%, rgba(18, 38, 78, .96));
   font-family: var(--font-ui);
   /* The panel's one baseline: text that never says a size lands here (or on
      whatever ancestor said one), not on the browser's 16px. Sizes in this file
@@ -205,7 +205,7 @@ body.panel-placement-right .panel-bubble::after { display: none; }
 .panel-library-toggle { display: grid; place-items: center; flex: none; width: 29px; height: 29px; margin-bottom: 0; padding: 0; border: 0; border-radius: 9px; color: #d3e2ff; background: rgba(178, 203, 251, .09); }
 .panel-library-toggle:hover { color: #fff; background: rgba(178, 203, 251, .2); }
 .panel-library-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
-.panel-session-menu { position: absolute; z-index: 6; top: 40px; left: 10px; display: grid; width: min(228px, calc(100vw - 24px)); max-height: max(240px, min(320px, calc(100vh - 120px))); padding: 6px; overflow-y: auto; border: 1px solid rgba(190, 212, 255, .31); border-radius: 11px; background: linear-gradient(155deg, rgba(42, 65, 117, .99), rgba(17, 33, 72, .99)); box-shadow: 0 10px 28px rgba(5, 14, 38, .42); scrollbar-width: thin; }
+.panel-session-menu { position: absolute; z-index: 6; top: 40px; left: 10px; display: grid; width: min(228px, calc(100vw - 24px)); max-height: max(240px, min(320px, calc(100vh - 120px))); padding: 6px; overflow-y: auto; border: 1px solid rgba(190, 212, 255, .31); border-radius: 11px; background: linear-gradient(155deg, rgba(47, 74, 131, .99), rgba(24, 45, 91, .99)); box-shadow: 0 10px 28px rgba(5, 14, 38, .42); scrollbar-width: thin; }
 .panel-session-menu-heading { padding: 5px 8px 7px; color: #adc3eb; font-size: var(--text-xs); font-weight: 600; }
 .panel-session-menu button { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 31px; padding: 2px 8px; border: 0; border-radius: 7px; color: #e7f0ff; background: transparent; text-align: left; font-size: var(--text-sm) !important; }
 .panel-session-menu button:hover:not(:disabled), .panel-session-menu button[aria-current="page"] { background: rgba(181, 205, 255, .17); }
@@ -374,7 +374,7 @@ body.panel-placement-right .panel-bubble::after { display: none; }
    the conversation and composer stay in place. Its lower edge is pinned to
    the composer's top edge (inline `bottom`, measured live from the dock), so
    the input never ends up buried under the list. */
-.panel-library-drawer { position: absolute; z-index: 7; top: 0; left: 0; display: flex; flex-direction: column; width: min(calc(50% - 4px), 360px); min-width: 180px; min-height: 0; overflow: hidden; border-right: 1px solid rgba(190, 212, 255, .26); border-radius: 0 14px 14px 0; background: linear-gradient(155deg, rgba(36, 61, 116, .99), rgba(14, 29, 65, .99)); box-shadow: 12px 0 30px rgba(4, 12, 33, .42); animation: panel-drawer-in .21s cubic-bezier(.22, .75, .25, 1) both; }
+.panel-library-drawer { position: absolute; z-index: 7; top: 0; left: 0; display: flex; flex-direction: column; width: min(calc(50% - 4px), 360px); min-width: 180px; min-height: 0; overflow: hidden; border-right: 1px solid rgba(190, 212, 255, .26); border-radius: 0 14px 14px 0; background: linear-gradient(155deg, rgba(41, 68, 127, .99), rgba(20, 40, 83, .99)); box-shadow: 12px 0 30px rgba(4, 12, 33, .42); animation: panel-drawer-in .21s cubic-bezier(.22, .75, .25, 1) both; }
 .panel-library-drawer.is-closing { pointer-events: none; animation: panel-drawer-out .19s cubic-bezier(.55, 0, .85, .4) both; }
 /* 小窗里左栏只占一条窄列，别把消息流整块盖掉。 */
 .panel-bubble:not(.is-expanded) .panel-library-drawer { width: min(260px, calc(100% - 20px)); }
@@ -521,7 +521,7 @@ body.panel-placement-right .panel-bubble::after { display: none; }
 .panel-event-user { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 8px; width: fit-content; max-width: 88%; margin-left: auto; }
 /* 来源是别的对话或代理时，头像属于对方而不是主人，一律回到左边。 */
 .panel-event-user.is-foreign { flex-direction: row; margin-left: 0; }
-.panel-event-user .panel-event-body { min-width: 0; padding: 2px 10px 3px; border: 1px solid rgba(190, 213, 253, .18); border-radius: 12px; background: rgba(154, 185, 242, .12); }
+.panel-event-user .panel-event-body { min-width: 0; padding: 4px 12px; border: 1px solid rgba(190, 213, 253, .18); border-radius: 12px; background: rgba(154, 185, 242, .12); }
 /* 用户气泡收紧到半行留白：首段不再额外顶开，多段之间也只留半行。 */
 .panel-event-user .panel-event-body p { margin: 0; }
 .panel-event-user .panel-event-body p + p { margin-top: .5em; }
@@ -615,14 +615,16 @@ body.panel-placement-right .panel-bubble::after { display: none; }
 .panel-tool-icon { stroke: #8fb3ea; }
 /* The live row's icon carries the same warm accent as its sheen. */
 .panel-thought.is-streaming .panel-thought-icon, .panel-tool-activity.is-running .panel-tool-icon { stroke: #f0c47b; }
-.panel-thought-label { color: #cddcf8; font-weight: 400; }
+.panel-thought-label { flex: none; color: #cddcf8; font-weight: 400; white-space: nowrap; }
 .panel-thought-label.panel-live-label { font-weight: 700; }
-.panel-thought-time { flex: none; min-width: 34px; color: #9fb7df; font-variant-numeric: tabular-nums; text-align: right; }
-.panel-thought-state { margin-left: auto; flex: none; display: grid; place-items: center; width: 17px; height: 17px; color: #9bd8ad; font-size: var(--glyph-sm); line-height: 1; }
+.panel-thought-recent { flex: 1 1 auto; min-width: 0; overflow: hidden; color: #8ea6d2; font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.panel-thought-time { margin-left: auto; flex: none; min-width: 34px; color: #9fb7df; font-variant-numeric: tabular-nums; text-align: right; }
+.panel-thought-state { flex: none; display: grid; place-items: center; width: 17px; height: 17px; color: #9bd8ad; font-size: var(--glyph-sm); line-height: 1; }
 .panel-thought-state.is-running { color: #f0c47b; opacity: calc(1 - .5 * var(--panel-pulse-p, 0)); transform: scale(calc(1 - .15 * var(--panel-pulse-p, 0))); }
 /* The opened thought body lines up under the "已思考" label — icon 14 px plus
    the summary's 8 px gap — instead of hanging flush against the window edge. */
 .panel-thought .panel-markdown { margin: 6px 0 8px 22px; max-height: 240px; overflow: auto; font-size: var(--text-sm); line-height: 1.55; scrollbar-width: thin; }
+.panel-thought-text { margin: 6px 0 8px 22px; max-height: 240px; overflow: auto; color: #a9bee4; font-size: var(--text-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; }
 .panel-thought .panel-markdown, .panel-thought .panel-markdown p, .panel-thought .panel-markdown li { color: #a9bee4; }
 /* Indented so the counts start on the same line as the cluster's 思考 label
    (6px padding + 12px chevron + 8px gap); the pulse is pinned out of flow so it
@@ -719,9 +721,10 @@ body.panel-placement-right .panel-bubble::after { display: none; }
    label is then always covered by the gradient's quiet middle, the physical
    ends of the bars never enter the label's box, and nothing can clip — the
    old narrow bar snapped hard the moment it crossed the edge. */
-.panel-live-label::before { content: ''; position: absolute; left: 0; bottom: 0; width: 300%; height: 2px; border-radius: 2px; background-image: linear-gradient(90deg, transparent 0 35%, rgba(216, 205, 255, .42) 50%, transparent 65% 100%); transform: translateX(calc(-66.67% + 66.67% * var(--panel-sweep-p, 0))); }
+.panel-live-label::before { content: ''; position: absolute; left: 0; bottom: 0; width: 300%; height: 2px; border-radius: 2px; background-image: linear-gradient(90deg, transparent 0 35%, rgba(216, 205, 255, .42) 50%, transparent 65% 100%); animation: panel-sweep 3.4s ease-in-out infinite alternate; }
 /* The sheen crossing the glyphs: the same soft band, over the text. */
-.panel-live-label::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 300%; background: linear-gradient(90deg, transparent 0 35%, rgba(255, 255, 255, .25) 50%, transparent 65% 100%); transform: translateX(calc(-66.67% + 66.67% * var(--panel-sweep-p, 0))); }
+.panel-live-label::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 300%; background: linear-gradient(90deg, transparent 0 35%, rgba(255, 255, 255, .25) 50%, transparent 65% 100%); animation: panel-sweep 3.4s ease-in-out infinite alternate; }
+@keyframes panel-sweep { from { transform: translateX(-66.67%); } to { transform: translateX(0); } }
 .panel-tool-activity summary code.panel-live-label::before { bottom: 1px; }
 /* The status line stays a plain amber label — only its dot pulses. The
    streaming sheen belongs to the tool and thought titles below, not to the
@@ -741,12 +744,13 @@ body.panel-placement-right .panel-bubble::after { display: none; }
 /* What the call acts on, dimmed next to the name; the row expands to the result only. */
 .panel-tool-argument { flex: 1; min-width: 0; overflow: hidden; color: #8199c2; font: var(--text-sm)/1.4 var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
 /* 时间不参与收缩：description 先被截，耗时永远完整。 */
-.panel-tool-time { flex: none; min-width: 34px; color: #8fa6cf; font-size: var(--text-2xs); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.panel-tool-time { flex: none; min-width: 34px; margin-left: auto; color: #8fa6cf; font-size: var(--text-2xs); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 /* Added and removed lines for the file-writing tools, GitHub style. */
 .panel-tool-diff { display: flex; flex: none; gap: 6px; font: var(--text-sm)/1.4 var(--font-mono); font-variant-numeric: tabular-nums; }
 .panel-tool-diff-add { color: #86d9a0; }
 .panel-tool-diff-del { color: #f0a0aa; }
-.panel-tool-result { display: grid; place-items: center; flex: none; width: 17px; height: 17px; margin-left: auto; color: #9bd8ad; font-size: var(--glyph-sm); line-height: 1; }
+.panel-tool-result { display: grid; place-items: center; flex: none; width: 17px; height: 17px; color: #9bd8ad; font-size: var(--glyph-sm); line-height: 1; }
+.panel-tool-summary:not(:has(.panel-tool-time)) .panel-tool-result { margin-left: auto; }
 /* 读图工具行右侧的直接入口：点一下交给系统默认程序，不在面板里嵌预览。
    靠右站，后面的状态勾紧跟着它；按钮本身不要边框。 */
 .panel-tool-open-image { flex: none; margin-left: auto; padding: 0 2px; border: 0; background: none; color: #9fc7ef; font: inherit; font-size: var(--text-xs); line-height: 1; cursor: pointer; }
@@ -802,7 +806,7 @@ body.panel-placement-right .panel-bubble::after { display: none; }
 .panel-cluster-summary::-webkit-details-marker { display: none; }
 .panel-cluster-chevron { flex: none; width: 12px; height: 12px; fill: none; stroke: #90aad8; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s ease; }
 .panel-cluster[open] .panel-cluster-chevron { transform: rotate(90deg); }
-.panel-cluster-label { flex: none; margin-right: 2em; color: #cddcf8; white-space: nowrap; }
+.panel-cluster-label { flex: none; margin-right: 0; color: #cddcf8; white-space: nowrap; }
 .panel-cluster-facts { display: flex; flex: 1 1 auto; gap: 12px; min-width: 0; overflow: hidden; color: #7f93bd; font-size: var(--text-xs); }
 .panel-cluster-facts > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .panel-cluster-state { margin-left: auto; flex: none; display: grid; place-items: center; width: 17px; height: 17px; color: #9bd8ad; font-size: var(--glyph-sm); line-height: 1; }
@@ -837,8 +841,12 @@ body.panel-placement-right .panel-bubble::after { display: none; }
 .panel-working-dots i:nth-child(2) { background: #a9b6ff; animation-delay: .18s; }
 .panel-working-dots i:nth-child(3) { background: #c9b8ff; animation-delay: .36s; }
 @keyframes panel-working-bounce { 0%, 100% { transform: translateY(0); opacity: .4; } 50% { transform: translateY(-3px); opacity: 1; } }
+.panel-working-icon { flex: none; width: 14px; height: 14px; color: #7fd8ff; animation: panel-working-bounce 1.2s ease-in-out infinite; }
+.panel-working-speed { color: #90a8d4; font-variant-numeric: tabular-nums; }
 .panel-working-text { color: #dbe8ff; }
 .panel-working-time { color: #90a8d4; font-variant-numeric: tabular-nums; }
+/* 所有计时统一成「三个跳动点旁边」那一个的格式：界面字、--text-sm、等宽数字、#90a8d4。 */
+.panel-thought-time, .panel-tool-time, .panel-working-time, .panel-goal-banner-time, .panel-cluster-facts { font-family: var(--font-ui); font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: #90a8d4; }
 /* 子任务：每个 Task 子 agent 一个机器人头，点开是只读详情与它自己的步骤。 */
 .panel-subagent-icons { display: inline-flex; flex: none; align-items: center; gap: 3px; min-width: 0; margin-left: 1px; }
 .panel-subagent-icon { display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: none; width: auto; min-width: 26px; height: 26px; padding: 0 8px 0 5px; border: 1px solid rgba(190, 212, 255, .2); border-radius: 8px; color: #bfe4ff; background: rgba(127, 216, 255, .08); }
@@ -1227,7 +1235,7 @@ img.panel-markdown-image { display: inline-block; vertical-align: top; width: ca
 .panel-model-picker-wrap { position: relative; }
 .panel-model-button { display: grid; place-items: center; width: 29px; height: 29px; padding: 0; border: 1px solid rgba(195, 216, 255, .18); border-radius: 9px; color: #d5e2fc; background: rgba(132, 165, 228, .08); }
 .panel-model-button:hover, .panel-model-button[aria-expanded="true"] { background: rgba(155, 191, 253, .20); }
-.panel-model-menu { position: absolute; z-index: 10; bottom: calc(100% + 8px); left: 0; display: grid; width: min(248px, calc(100vw - 48px)); max-height: min(430px, calc(100vh - 60px)); overflow-y: auto; scrollbar-width: thin; padding: 10px; border: 1px solid rgba(190, 212, 255, .32); border-radius: 14px; color: #edf3ff; background: linear-gradient(155deg, rgba(48, 72, 125, .98), rgba(18, 35, 75, .98) 64%); box-shadow: 0 16px 38px rgba(4, 14, 39, .32); opacity: 0; visibility: hidden; pointer-events: none; filter: blur(3px); transform: translateY(8px) scale(.965); transform-origin: 15% 100%; transition: opacity .16s ease, visibility .2s ease, filter .2s ease, transform .24s cubic-bezier(.19, 1, .27, 1); }
+.panel-model-menu { position: absolute; z-index: 10; bottom: calc(100% + 8px); left: 0; display: grid; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding: 10px; border: 1px solid rgba(190, 212, 255, .32); border-radius: 14px; color: #edf3ff; background: linear-gradient(155deg, rgba(52, 79, 137, .98), rgba(25, 47, 95, .98) 64%); box-shadow: 0 16px 38px rgba(4, 14, 39, .32); opacity: 0; visibility: hidden; pointer-events: none; filter: blur(3px); transform: translateY(8px) scale(.965); transform-origin: 15% 100%; transition: opacity .16s ease, visibility .2s ease, filter .2s ease, transform .24s cubic-bezier(.19, 1, .27, 1); }
 .panel-model-menu.is-open { opacity: 1; visibility: visible; pointer-events: auto; filter: none; transform: translateY(0) scale(1); }
 .panel-model-menu [role="radiogroup"] { display: grid; }
 .panel-model-menu button { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 0 9px; border: 0; border-radius: 7px; color: inherit; background: transparent; font-size: var(--text-sm) !important; text-align: left; }
@@ -1502,7 +1510,7 @@ img.panel-markdown-image { display: inline-block; vertical-align: top; width: ca
 .panel-goal-banner.is-unverified { border-color: rgba(143, 184, 255, .45); }
 /* 右侧弹窗与左侧会话库同一套抽屉语言：贴边、同宽、同背景、反向滑入。 */
 /* 右侧弹窗与左侧会话库同一套抽屉语言；从顶栏下方开始，不挡顶栏按钮。 */
-.panel-right-rail { position: absolute; z-index: 7; top: 46px; right: 0; bottom: 0; display: flex; flex-direction: column; width: min(calc(50% - 4px), 360px); min-width: 180px; overflow: hidden; border-left: 1px solid rgba(190, 212, 255, .26); border-radius: 14px 0 0 14px; background: linear-gradient(155deg, rgba(36, 61, 116, .99), rgba(14, 29, 65, .99)); box-shadow: -12px 0 30px rgba(4, 12, 33, .42); animation: panel-drawer-in-right .21s cubic-bezier(.22, .75, .25, 1) both; }
+.panel-right-rail { position: absolute; z-index: 7; top: 46px; right: 0; bottom: 0; display: flex; flex-direction: column; width: min(calc(50% - 4px), 360px); min-width: 180px; overflow: hidden; border-left: 1px solid rgba(190, 212, 255, .26); border-radius: 14px 0 0 14px; background: linear-gradient(155deg, rgba(41, 68, 127, .99), rgba(20, 40, 83, .99)); box-shadow: -12px 0 30px rgba(4, 12, 33, .42); animation: panel-drawer-in-right .21s cubic-bezier(.22, .75, .25, 1) both; }
 .panel-right-rail-head { display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex: none; height: 43px; padding: 7px 11px 4px; color: #f0f5ff; }
 .panel-right-rail-head h2 { margin: 0; font-size: var(--text-md); font-weight: 600; }
 .panel-rail-step { margin-left: 5px; color: #8fa6cf; font-size: var(--text-2xs); font-weight: 400; }
@@ -1584,8 +1592,6 @@ img.panel-markdown-image { display: inline-block; vertical-align: top; width: ca
 .panel-phone-host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #9fb6dd; font-size: var(--text-2xs); }
 .panel-phone-empty { margin: 0; color: #8fa8cf; font-size: var(--text-2xs); }
 .panel-phone-error { margin: 0; color: #ff9b9b; font-size: var(--text-2xs); line-height: 1.5; }
-
-
 
 
 
