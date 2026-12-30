@@ -156,6 +156,9 @@ export function builtinMemoryBlock(): string {
  * 用户自己的长期记忆文件（data/memory/MEMORY.md，分发时不随包）。
  */
 export function memoryDocumentBlock(): string {
+  // 未配置记忆文档（库用法/测试）时不注入；真实应用启动时 seedMemoryDocument
+  // 已配置好路径，内置默认记忆始终随个人记忆一起注入。
+  if (!documentPath) return ''
   const parts = [builtinMemoryBlock()]
   const text = readMemoryDocument()
   if (text && hasBody(text)) {

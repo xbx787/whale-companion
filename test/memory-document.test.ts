@@ -106,9 +106,7 @@ describe('memory document', () => {
   it('stays silent when no path is configured', () => {
     setMemoryDocumentPath(null)
     expect(readMemoryDocument()).toBe('')
-    const block = memoryDocumentBlock()
-    expect(block).toContain('内置默认记忆')
-    expect(block).not.toContain('用户自己的约定')
+    expect(memoryDocumentBlock()).toBe('')
     expect(appendMemoryNote('记一条').added).toBe(false)
   })
 })

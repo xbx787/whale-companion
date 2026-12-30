@@ -368,7 +368,8 @@ describe('task cancellation', () => {
       }
       const runtime = new AgentRuntime(new NoteStore(testRoot), undefined, undefined, model)
       await runtime.sendMessage('继续')
-      expect(calls[0].at(-1)?.content.startsWith('## 长期记忆')).toBe(true)
+      expect(calls[0].at(-1)?.content.startsWith('## 内置默认记忆')).toBe(true)
+      expect(calls[0].at(-1)?.content).toContain('## 长期记忆（用户自己的约定）')
       expect(calls[0].at(-1)?.content).toContain('不许擅自打包或重启')
       expect(calls[0].at(-1)?.content).toContain('继续')
       // 只是每轮注入，不能写进会话历史，否则重启后会越叠越多。
