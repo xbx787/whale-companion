@@ -37,7 +37,19 @@ describe('persona files', () => {
     expect(buildPersona('xiaojing')).toContain('你叫小鲸')
   })
 
-  it('keeps built-in behavior when no directory is configured', () => {
-    expect(buildPersona('rin')).toContain('远坂凛')
+  it('defaults to the normal assistant persona and keeps the maid persona switchable', () => {
+    const normal = buildPersona('normal', { userAddress: '主人', assistantName: '小鲸' })
+    expect(normal).toContain('AI 助手')
+    expect(normal).not.toContain('主人')
+    expect(normal).not.toContain('鲸鱼娘')
+    const maid = buildPersona('xiaojing')
+    expect(maid).toContain('鲸鱼娘')
+    expect(maid).toContain('主人')
+    // 未知或已下线的动漫预设回退到默认正常版。
+    expect(buildPersona('rin')).toContain('AI 助手')
+  })
+
+  it('keeps a custom user address in the normal persona', () => {
+    expect(buildPersona('normal', { userAddress: '张先生' })).toContain('张先生')
   })
 })

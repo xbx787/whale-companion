@@ -107,7 +107,7 @@ export class AgentRuntime {
   private generation = 0
   private contextGeneration = 0
   private sdkSessionId: string | null = null
-  private personaId = 'xiaojing'
+  private personaId = 'normal'
   private outputStyle?: string
   private appendSystemPrompt?: string
   private loadUserSettings = true

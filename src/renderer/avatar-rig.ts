@@ -31,21 +31,24 @@ const remBody = new URL('./assets/personas/whale-persona-rem-body.png', import.m
 const yuiBody = new URL('./assets/personas/whale-persona-yui-body.png', import.meta.url).href
 const yukinoBody = new URL('./assets/personas/whale-persona-yukino-body.png', import.meta.url).href
 
-const rigs: Record<string, PersonaVisualRig> = {
-  xiaojing: {
-    id: 'xiaojing', body: xiaojingBody, ahoge: null, avatar: xiaojingAvatar,
-    faces: {
-      focus: new URL('./assets/poses/focus@2x.png', import.meta.url).href,
-      smile: new URL('./assets/poses/smile@2x.png', import.meta.url).href,
-      surprise: new URL('./assets/poses/surprise@2x.png', import.meta.url).href,
-      sleepy: new URL('./assets/poses/sleepy@2x.png', import.meta.url).href,
-      shy: new URL('./assets/poses/shy@2x.png', import.meta.url).href,
-      failed: new URL('./assets/poses/failed@2x.png', import.meta.url).href,
-      question: new URL('./assets/poses/question@2x.png', import.meta.url).href,
-      peek: new URL('./assets/poses/peek@2x.png', import.meta.url).href
-    },
-    motion: { accent: '122 190 246', energy: 1, statusAnchor: { x: .88, y: .09 }, faceAnchor: { x: .50, y: .35 } }
+const xiaojingRig: PersonaVisualRig = {
+  id: 'xiaojing', body: xiaojingBody, ahoge: null, avatar: xiaojingAvatar,
+  faces: {
+    focus: new URL('./assets/poses/focus@2x.png', import.meta.url).href,
+    smile: new URL('./assets/poses/smile@2x.png', import.meta.url).href,
+    surprise: new URL('./assets/poses/surprise@2x.png', import.meta.url).href,
+    sleepy: new URL('./assets/poses/sleepy@2x.png', import.meta.url).href,
+    shy: new URL('./assets/poses/shy@2x.png', import.meta.url).href,
+    failed: new URL('./assets/poses/failed@2x.png', import.meta.url).href,
+    question: new URL('./assets/poses/question@2x.png', import.meta.url).href,
+    peek: new URL('./assets/poses/peek@2x.png', import.meta.url).href
   },
+  motion: { accent: '122 190 246', energy: 1, statusAnchor: { x: .88, y: .09 }, faceAnchor: { x: .50, y: .35 } }
+}
+
+const rigs: Record<string, PersonaVisualRig> = {
+  normal: { ...xiaojingRig, id: 'normal' },
+  xiaojing: xiaojingRig,
   rin: {
     id: 'rin', body: rinBody, ahoge: null, avatar: rinBody, faces: {},
     motion: { accent: '226 104 116', energy: .92, statusAnchor: { x: .84, y: .15 }, faceAnchor: { x: .50, y: .37 } }

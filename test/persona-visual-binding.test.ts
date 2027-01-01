@@ -35,10 +35,10 @@ describe('persona visual binding', () => {
     })
   })
 
-  it('fails unknown persona ids back to XiaoJing without inventing a model binding', () => {
+  it('fails unknown persona ids back to the default normal persona without inventing a model binding', () => {
     expect(personaVisualBindingFor('missing')).toEqual({
-      personaId: 'xiaojing',
-      spriteFallbackRigId: 'xiaojing',
+      personaId: 'normal',
+      spriteFallbackRigId: 'normal',
       live2d: null
     })
   })

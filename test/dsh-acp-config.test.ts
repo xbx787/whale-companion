@@ -140,7 +140,7 @@ describe('DSH ACP 会话模型设置', () => {
     const { client, runtime, root } = await create()
     const directory = path.join(root, 'persona')
     await fs.mkdir(directory, { recursive: true })
-    const file = path.join(directory, 'xiaojing.md')
+    const file = path.join(directory, 'normal.md')
     await fs.writeFile(file, '你是初版人设。', 'utf8')
     setPersonaDirectory(directory)
     try {

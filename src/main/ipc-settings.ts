@@ -10,14 +10,14 @@ import type { SettingsIpcDeps } from './index'
 export function registerSettingsIpc(deps: SettingsIpcDeps): void {
   ipcMain.handle('pet:persona:get', (event) => {
     if (!deps.settingsTrusted(event)) throw new Error('无效的界面请求。')
-    const id = deps.activeController().currentSettings().personaId ?? 'xiaojing'
+    const id = deps.activeController().currentSettings().personaId ?? 'normal'
     const file = path.join(deps.personaDirectory, `${id}.md`)
     return { personaId: id, text: existsSync(file) ? readFileSync(file, 'utf8') : '' }
   })
   ipcMain.handle('pet:persona:set', (event, text: unknown) => {
     if (!deps.settingsTrusted(event)) throw new Error('无效的界面请求。')
     if (typeof text !== 'string' || text.length > 20_000) throw new Error('人设文本无效。')
-    const id = deps.activeController().currentSettings().personaId ?? 'xiaojing'
+    const id = deps.activeController().currentSettings().personaId ?? 'normal'
     const file = path.join(deps.personaDirectory, `${id}.md`)
     // 空文本 = 删掉自定义文件，回到内置预设。
     if (!text.trim()) {

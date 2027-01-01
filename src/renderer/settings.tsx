@@ -1218,10 +1218,10 @@ export function SettingsPage() {
           </form>
         </div>
         <h2 className="settings-group-heading">人设预设</h2>
-        <p className="settings-group-hint">切换时同时更新人设文字、对话头像和桌面形象。</p>
+        <p className="settings-group-hint">默认是正常版 AI 助手；女仆版保留小鲸原来的鲸鱼娘女仆风格。切换时同时更新人设文字、对话头像和桌面形象。</p>
         <div className="settings-personas" role="radiogroup" aria-label="人设预设">
           {PERSONA_PRESETS.map((preset) => {
-            const active = (settings?.personaId ?? 'xiaojing') === preset.id
+            const active = (settings?.personaId ?? 'normal') === preset.id
             const avatar = personaAvatarUrl(preset.id) ?? (preset.id === 'xiaojing' ? avatars.assistant : null)
             return <button key={preset.id} type="button" role="radio" aria-checked={active}
               className={`settings-persona${active ? ' is-active' : ''}`} disabled={!settings || busy}

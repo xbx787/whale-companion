@@ -63,7 +63,7 @@ function Avatar() {
   useEffect(() => petBridge().onApprovalRequest((request) => setApproval(request)), []);
   // 偷窥截屏时换成探头偷看的表情，截完自动换回。
   useEffect(() => petBridge().onPeekFace?.((active) => setPeekFace(active)), []);
-  const personaId = snapshot?.conversationLibrary?.settings.personaId ?? 'xiaojing';
+  const personaId = snapshot?.conversationLibrary?.settings.personaId ?? 'normal';
   const personaArt = avatarArtFor(personaId);
   const personaRig = avatarRigFor(personaId);
   const avatarSize = snapshot?.conversationLibrary?.settings.avatarSize ?? 'small';

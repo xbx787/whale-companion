@@ -315,7 +315,7 @@ function readExtendedSettings(settings: Record<string, unknown>): Pick<Conversat
     showSenderBadges: settings.showSenderBadges !== false,
     senderRouteStyle: settings.senderRouteStyle === 'card' ? 'card' : 'chip',
     compactTimeline: settings.compactTimeline === true,
-    userName: isDisplayName(settings.userName) ? settings.userName.trim() : '主人',
+    userName: isDisplayName(settings.userName) ? settings.userName.trim() : '你',
     assistantName: isDisplayName(settings.assistantName) ? settings.assistantName.trim() : '小鲸',
     userAvatar: isStoredAvatar(settings.userAvatar) ? settings.userAvatar : null,
     assistantAvatar: isStoredAvatar(settings.assistantAvatar) ? settings.assistantAvatar : null,
@@ -339,7 +339,7 @@ function readExtendedSettings(settings: Record<string, unknown>): Pick<Conversat
     skillMarketSources: Array.isArray(settings.skillMarketSources)
       ? settings.skillMarketSources.filter(isSkillMarketSourceId)
       : [...DEFAULT_SKILL_MARKET_SOURCES],
-    personaId: isPersonaId(settings.personaId) ? settings.personaId : 'xiaojing',
+    personaId: isPersonaId(settings.personaId) ? settings.personaId : 'normal',
     agentKernel: normalizeAgentKernelKind(settings.agentKernel) ?? 'dsh',
     autoCompactPercent: isAutoCompactPercent(settings.autoCompactPercent)
       ? settings.autoCompactPercent : AUTO_COMPACT_DEFAULT_PERCENT,
@@ -726,7 +726,7 @@ export class ConversationStore {
         windowOpacity: 100, avatarOpacity: 100,
         modelProfiles: [], activeModelProfileId: null, enableAutoTitleGeneration: true, showMessageTimestamps: true,
         showSenderBadges: true, senderRouteStyle: 'chip', compactTimeline: false,
-        userName: '主人', assistantName: '小鲸', userAvatar: null, assistantAvatar: null, tabOrder: [],
+    userName: '你', assistantName: '小鲸', userAvatar: null, assistantAvatar: null, tabOrder: [],
         goalMaxIterations: 30, goalMaxMinutes: 0, memoryEnabled: true, uiSize: 'small', avatarSize: 'small', avatarRenderer: 'sprite', agentKernel: 'dsh',
         panelPlacement: 'top', panelTheme: 'dark',
         toolRowDetail: 'brief',

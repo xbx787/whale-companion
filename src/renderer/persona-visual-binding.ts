@@ -24,6 +24,7 @@ export interface ResolvedPersonaVisualSelection {
 }
 
 const bindings: Readonly<Record<string, PersonaVisualBinding>> = {
+  normal: { personaId: 'normal', spriteFallbackRigId: 'normal', live2d: null },
   xiaojing: { personaId: 'xiaojing', spriteFallbackRigId: 'xiaojing', live2d: null },
   rin: { personaId: 'rin', spriteFallbackRigId: 'rin', live2d: null },
   rem: { personaId: 'rem', spriteFallbackRigId: 'rem', live2d: null },

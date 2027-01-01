@@ -151,7 +151,7 @@ export class DeepSeekClient implements ModelClient {
   constructor(private readonly apiKey: string) {}
 
   private effort: EffortLevel = 'max'
-  private personaId = 'xiaojing'
+  private personaId = 'normal'
   private identity?: { userName?: string; assistantName?: string }
 
   setPersonaId(id: string): void {

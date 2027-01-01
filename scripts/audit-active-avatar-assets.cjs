@@ -140,7 +140,7 @@ function assetInventory(root = ROOT) {
   }
   refs.length = 0
   refs.push(...unique.values())
-  const ids = [...fs.readFileSync(personaFile, 'utf8').matchAll(/\bid:\s*'([^']+)'/g)].map((m) => m[1]).filter((id) => id !== 'xiaojing')
+  const ids = [...fs.readFileSync(personaFile, 'utf8').matchAll(/\bid:\s*'([^']+)'/g)].map((m) => m[1]).filter((id) => id !== 'xiaojing' && id !== 'normal')
   if (refs.filter((r) => r.role === 'base-body').length !== 1 || refs.filter((r) => r.role === 'ahoge').length > 1) {
     throw new Error('默认身体缺失或配置了多层呆毛；检查 avatar-rig.ts')
   }

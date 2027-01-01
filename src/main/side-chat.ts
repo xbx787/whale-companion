@@ -106,7 +106,7 @@ export class SideChatController {
     const profile = settings.modelProfiles.find((item) => item.id === settings.activeModelProfileId) ?? null
     runtime.setModelProfile(profile)
     runtime.setIdentity({ userName: settings.userName, assistantName: settings.assistantName })
-    runtime.setPersona(settings.personaId ?? 'xiaojing')
+    runtime.setPersona(settings.personaId ?? 'normal')
     runtime.syncPromptSettings(settings.outputStyle, settings.appendSystemPrompt, settings.loadUserSettings !== false)
     runtime.setEffort(settings.effort)
     runtime.setGoalBudget(settings.goalMaxIterations, settings.goalMaxMinutes)

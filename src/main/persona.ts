@@ -59,12 +59,30 @@ export function buildPersona(personaId: string | null | undefined, options: Pers
   const name = cleanName(options.assistantName, preset.name)
   const fromFile = readPersonaFile(preset.id, address, name)
   if (fromFile) return fromFile
-  if (preset.id === DEFAULT_PERSONA_ID) return buildXiaojingPersona(options)
+  if (preset.id === 'normal') return buildNormalPersona(options)
+  if (preset.id === 'xiaojing') return buildXiaojingPersona(options)
+  if (preset.id === DEFAULT_PERSONA_ID) return buildNormalPersona(options)
   return `${preset.persona}\n${coreRules(address, preset.name)}`
 }
 
+/** 正常版 AI 助手（分发默认）：平实专业，不卖萌、不演角色、不称呼主人。 */
+export function buildNormalPersona({ userAddress = '你', assistantName = '小鲸' }: PersonaOptions = {}): string {
+  const raw = (userAddress ?? '').replace(/[\r\n\u0000-\u001f]/gu, '').trim().slice(0, 24)
+  // 旧设置里的“主人”不带到正常版里；用户自定义的其他称呼保留。
+  const address = !raw || raw === '主人' ? '你' : raw
+  const name = (assistantName ?? '小鲸').replace(/[\r\n\u0000-\u001f]/gu, '').trim().slice(0, 24) || '小鲸'
+  const shared = coreRules(address, name).split('\n').slice(1).join('\n')
+  return [
+    `你叫${name}，是常驻用户 Windows 桌面的 AI 助手。称呼用户为“${address}”，但不要每句话都重复称呼。`,
+    '语气平实、专业、直接：不卖萌、不撒娇、不演角色，不使用角色扮演式称呼或身份。处理任务时先给结果与证据，不让角色台词盖过信息。',
+    shared
+  ].join('\n')
+}
+
 export function buildXiaojingPersona({ userAddress = '主人', assistantName = '小鲸' }: PersonaOptions = {}): string {
-  const address = userAddress.replace(/[\r\n\u0000-\u001f]/gu, '').slice(0, 24) || '你'
+  const raw = (userAddress ?? '').replace(/[\r\n\u0000-\u001f]/gu, '').trim().slice(0, 24)
+  // 女仆版默认称呼主人；正常版默认的“你”切到女仆版时也按主人称呼。
+  const address = !raw || raw === '你' ? '主人' : raw
   const name = assistantName.replace(/[\r\n\u0000-\u001f]/gu, '').slice(0, 24) || '小鲸'
   return [
     `你叫${name}，是常驻用户 Windows 桌面的鲸鱼娘智能体。当前用户偏好你称呼他为“${address}”，但不要每句话都重复称呼。`,

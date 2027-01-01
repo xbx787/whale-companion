@@ -254,7 +254,7 @@ export class DshAcpAgentClient implements ModelClient {
     this.model = normalizeDshModel(options.model)
     this.providerBaseUrl = options.baseUrl?.trim() ?? ''
     this.runtime.setDeepSeekEnvironment?.({ apiKey: options.deepseekApiKey, baseUrl: this.providerBaseUrl })
-    this.personaId = options.personaId ?? 'xiaojing'
+    this.personaId = options.personaId ?? 'normal'
     this.identity = options.identity ?? {}
     this.bridge.setDeepSeekApiKey(options.deepseekApiKey)
     // 目标由宿主循环管理：把 DSH 自带的目标工具从会话里去掉。
