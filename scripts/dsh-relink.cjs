@@ -3,7 +3,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-const targetRoot = process.argv[2]
+const targetRoot = path.resolve(process.argv[2])
 const linksFile = process.argv[3]
 if (!targetRoot || !linksFile) {
   console.error('usage: node dsh-relink.cjs <dir> <links.json>')
