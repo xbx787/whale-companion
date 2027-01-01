@@ -3,7 +3,6 @@ import { DEEPSEEK_PRICES_YUAN_PER_MILLION, getPeakStatus } from '../shared/deeps
 import { compactTokens, tokenBreakdownRows, type TokenBreakdownRow, type TokenBucket } from './token-usage';
 import { toolLabel } from '../shared/tool-labels';
 import { formatDuration } from './duration';
-import { toolArgumentPreview } from './tool-arguments';
 import type { TaskMetrics, TimelineEntry } from '../shared/contracts';
 
 
@@ -24,24 +23,13 @@ export function toolCountGroups(tools: TimelineEntry[]): Array<[string, number]>
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 }
 
-/** The only calls worth spelling out: the ones that failed. */
-export function toolFailures(tools: TimelineEntry[]): string[] {
-  return tools
-    .filter((entry) => entry.tool?.status === 'error')
-    .map((entry) => {
-      const label = toolLabel(entry.tool?.name ?? '');
-      const preview = toolArgumentPreview(entry.tool?.input);
-      return preview ? `${label} ${preview}` : label;
-    });
-}
-
 /**
  * A quiet footer that closes a segment of work, Claude Code style ("Worked
- * for…"): failures, elapsed time, main-model tokens and the tool count — the
- * last two each open a hover list on focus. The tools list is one line of
- * type counts, every type carrying its own count ("编辑 ×6" "执行命令 ×12");
- * only failed calls get spelled out below it. It never folds the entries
- * above it — those stay visible on their own.
+ * for…"): elapsed time, main-model tokens and the tool count — the last two
+ * each open a hover list on focus. The tools list is one line of type counts,
+ * every type carrying its own count ("编辑 ×6" "执行命令 ×12"). Failure counts
+ * and failure details are not shown in the footer or its hover tip. It never
+ * folds the entries above it — those stay visible on their own.
  */
 export function TurnStats({ entries, metrics, running, showMissingUsage = false }: {
   entries: TimelineEntry[]; metrics?: TaskMetrics; running: boolean; showMissingUsage?: boolean
@@ -49,8 +37,6 @@ export function TurnStats({ entries, metrics, running, showMissingUsage = false 
   const tools = entries.filter((entry) => entry.kind === 'tool');
   const toolCount = tools.length;
   const countGroups = toolCountGroups(tools);
-  const failures = toolFailures(tools);
-  const errorCount = failures.length;
   const started = metrics?.startedAt ? Date.parse(metrics.startedAt) : NaN;
   // While the turn runs the waiting row owns the clock (it also says what is
   // running), so this footer only carries what nothing else shows: the live
@@ -164,12 +150,10 @@ export function TurnStats({ entries, metrics, running, showMissingUsage = false 
     </span>}
     {toolCount > 0 && <span className="panel-turn-usage panel-turn-tools" tabIndex={0}>
       使用了 {toolCount} 次工具
-      {errorCount > 0 && <span className="panel-turn-tools-errors">（{errorCount} 次失败）</span>}
       <span className="panel-turn-usage-tip panel-turn-tools-tip" role="tooltip">
         <span className="panel-turn-tools-count">
           {countGroups.map(([label, count]) => <span key={label}>{label} ×{count}</span>)}
         </span>
-        {failures.map((line, index) => <span key={`${index}-${line}`} className="panel-turn-tools-line is-error">失败：{line}</span>)}
       </span>
     </span>}
   </div>;

@@ -11,7 +11,7 @@ function tool(id: string, name: string, input: string, status: 'done' | 'error' 
 const metrics = { startedAt: '2026-10-10T10:00:00.000Z', finishedAt: '2026-10-10T10:00:08.000Z', usedTokens: 1234 }
 
 describe('TurnStats', () => {
-  it('counts the tools after the token figure and shows one counted tool line plus the failures', () => {
+  it('counts the tools after the token figure and shows one counted tool line without failure details', () => {
     const html = renderToStaticMarkup(<TurnStats running={false} metrics={metrics} entries={[
       tool('a', 'Read', '{"file_path":"D:\\\\projects\\\\README.md"}'),
       tool('b', 'Bash', '{"command":"npm test"}'),
@@ -19,18 +19,17 @@ describe('TurnStats', () => {
       tool('d', 'Edit', '{"file_path":"panel.tsx"}', 'error')
     ]} />)
     expect(html).toContain('使用了 4 次工具')
-    // The failure count rides right after the tool count, in parentheses, so
-    // the two read as one phrase.
-    expect(html).toContain('使用了 4 次工具<span class="panel-turn-tools-errors">（1 次失败）</span>')
     // One line of type counts, most used first, spaced — never glued with
     // punctuation, and files are not named. Every type carries its count,
     // even a single run ("×1").
     expect(html).toContain('<span>读取 ×2</span><span>执行命令 ×1</span><span>编辑 ×1</span>')
     expect(html).not.toContain('·')
     expect(html).not.toContain('README')
-    // Only the failed call is spelled out.
-    expect(html).toContain('失败：编辑 panel.tsx')
-    expect(html).toContain('panel-turn-tools-line is-error')
+    // Failure count and failure details are hidden entirely.
+    expect(html).not.toContain('次失败')
+    expect(html).not.toContain('失败：')
+    expect(html).not.toContain('panel-turn-tools-errors')
+    expect(html).not.toContain('panel-turn-tools-line')
     // The count sits after the token figure, as asked.
     expect(html.indexOf('token')).toBeLessThan(html.indexOf('使用了 4 次工具'))
   })
