@@ -236,7 +236,7 @@ describe('DSH Computer Use 系统级输入与浏览器 MCP', () => {
 
   it('检测用户自行安装到数据目录 browser-mcp 的脚本，并给出固定安装提示词', async () => {
     const home = path.join(root, 'dsh-home')
-    const script = path.join(root, 'browser-mcp', 'build', 'src', 'bin', 'chrome-devtools-mcp.js')
+    const script = path.join(root, 'browser-mcp', 'node_modules', 'chrome-devtools-mcp', 'build', 'src', 'bin', 'chrome-devtools-mcp.js')
     await fs.mkdir(path.dirname(script), { recursive: true })
     await fs.writeFile(script, '// test\n', 'utf8')
 
@@ -246,5 +246,6 @@ describe('DSH Computer Use 系统级输入与浏览器 MCP', () => {
     expect(BROWSER_MCP_INSTALL_PROMPT).toContain('chrome-devtools-mcp')
     expect(BROWSER_MCP_INSTALL_PROMPT).toContain('npmmirror')
     expect(BROWSER_MCP_INSTALL_PROMPT).toContain('browser-mcp')
+    expect(BROWSER_MCP_INSTALL_PROMPT).toContain('browser-mcp/node_modules/chrome-devtools-mcp')
   })
 })

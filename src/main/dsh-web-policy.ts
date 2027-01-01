@@ -176,7 +176,7 @@ export interface BrowserMcpOptions {
 
 /** 提供给用户的固定安装提示词：用户复制后发给小鲸，由小鲸按流程安装配置。 */
 export const BROWSER_MCP_INSTALL_PROMPT = `请帮我在这台电脑上安装并配置小鲸的 Browser MCP（chrome-devtools-mcp），按下面步骤做：
-1. 先检查小鲸的数据目录里是否已有 browser-mcp；没有就用国内 npm 镜像（https://registry.npmmirror.com）把 chrome-devtools-mcp@1.10.1 安装到数据目录的 browser-mcp 文件夹（不是应用安装目录，这样升级不会覆盖）。例如在数据目录执行：npm install --prefix "<数据目录>" chrome-devtools-mcp@1.10.1 --registry=https://registry.npmmirror.com
+1. 先检查小鲸的数据目录里是否已有 browser-mcp；没有就用国内 npm 镜像（https://registry.npmmirror.com）把 chrome-devtools-mcp@1.10.1 安装到数据目录的 browser-mcp 文件夹（不是应用安装目录，这样升级不会覆盖）。执行：npm install --prefix "<数据目录>/browser-mcp" chrome-devtools-mcp@1.10.1 --registry=https://registry.npmmirror.com（安装后脚本在 "<数据目录>/browser-mcp/node_modules/chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp.js"，小鲸会自动检测）
 2. 确认本机有 Microsoft Edge（msedge.exe）；如果只有 Chrome，把 chrome.exe 路径告诉我。
 3. 不要手改小鲸自动管理的配置；安装后重启小鲸一次，它会检测到 browser-mcp 并写入 mcp-browser 配置。如果我已经自己写了 mcp-browser 配置，请保留我的配置不要覆盖。
 4. 重启后调用 browser MCP 的 list_pages 或 new_page 验证能打开一个隔离的 Edge 页面，并把结果告诉我。`
@@ -259,6 +259,10 @@ function findBrowserMcpScript(home?: string): string | null {
   const resources = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
   const candidates = [
     // 用户自行安装到数据目录的 browser-mcp 优先：升级应用不会覆盖数据目录。
+    // npm --prefix <data>\browser-mcp 会装到 browser-mcp\node_modules\chrome-devtools-mcp。
+    home ? path.join(home, '..', 'browser-mcp', 'node_modules', 'chrome-devtools-mcp', 'build', 'src', 'bin', 'chrome-devtools-mcp.js') : '',
+    home ? path.join(home, '..', 'node_modules', 'chrome-devtools-mcp', 'build', 'src', 'bin', 'chrome-devtools-mcp.js') : '',
+    // 兼容直接把包内容复制到 data\browser-mcp 的旧布局。
     home ? path.join(home, '..', 'browser-mcp', 'build', 'src', 'bin', 'chrome-devtools-mcp.js') : '',
     process.env.APPDATA ? path.join(process.env.APPDATA, rel) : '',
     process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, rel) : '',
