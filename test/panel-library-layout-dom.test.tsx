@@ -137,7 +137,12 @@ describe('conversation library layout', () => {
     expect(expanded()).toBe('true')
 
     await act(async () => click(host.querySelector('.panel-library-toggle')!))
+    // 切页先收起会话页（is-closing 播退出动画），播完才挂载拓展页。
+    expect(host.querySelector('.panel-library-drawer')?.classList.contains('is-closing')).toBe(true)
+    expect(host.querySelector('.panel-library-market')).toBeNull()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 320)) })
     expect(host.querySelector('.panel-library-market')).not.toBeNull()
+    expect(host.querySelector('.panel-library-drawer')?.classList.contains('is-closing')).toBe(false)
     await act(async () => click(host.querySelector('.panel-library-toggle')!))
     expect(expanded()).toBe('false')
   })

@@ -4,14 +4,14 @@ import { workAction, workFacts, workFactsParts } from '../src/renderer/work-clus
 
 describe('work header action', () => {
   it('names only the action, with no command text or colon', () => {
-    expect(workAction({ name: 'Bash', detail: '列出目录' })).toBe('执行命令')
+    expect(workAction({ name: 'Bash', detail: '列出目录' })).toBe('命令')
     expect(workAction({ name: 'Edit', detail: 'src/renderer/panel.tsx' })).toBe('编辑文件')
     expect(workAction({ name: 'Write', detail: 'README.md' })).toBe('写入文件')
     expect(workAction({ name: 'Read', detail: 'D:\\a\\very\\long\\file.tsx' })).toBe('读取文件')
   })
 
   it('keeps a phrase-only line when the command carries no input', () => {
-    expect(workAction({ name: 'Bash', detail: '' })).toBe('执行命令')
+    expect(workAction({ name: 'Bash', detail: '' })).toBe('命令')
   })
 
   it('falls back to the Chinese tool label for tools it does not know', () => {
@@ -20,7 +20,7 @@ describe('work header action', () => {
   })
 
   it('never adds a long command to the live line', () => {
-    expect(workAction({ name: 'Bash', detail: 'x'.repeat(200) })).toBe('执行命令')
+    expect(workAction({ name: 'Bash', detail: 'x'.repeat(200) })).toBe('命令')
   })
 
   it('lists only the action names once the stretch has finished', () => {

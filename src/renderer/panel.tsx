@@ -16,7 +16,7 @@ import { LIBRARY_LABELS, type LibraryItem } from '../shared/libraries';
 import { pastedFileName, pastedFiles, restoreComposerState, stashComposerState, type StashedComposer } from './composer-drafts';
 import { GoalBanner } from './goal-banner';
 import { MessageMarkdown, writeClipboard } from './message-markdown';
-import { abbreviateWorkspace, MessageBody, modeLabels, noopOpenImage, RunParagraph, stampText, stripAnsi, timeText, toolImagePath, turnMenuTitle } from './panel-message';
+import { abbreviateWorkspace, MessageBody, modeLabels, noopOpenImage, RunParagraph, stampText, stripAnsi, timeText, toolImagePath, turnMenuTitle, type TimeDisplayMode } from './panel-message';
 import { ApprovalCard, avatarCache, AvatarGlyph, ToolElapsed } from './panel-atoms';
 import { clampEditorHeight, EDITOR_MAX_HEIGHT, EDITOR_ONE_LINE, editorHeightBounds, fileToBase64, fitEditorHeight, prepareFileAttachment } from './panel-editor';
 import { useExitAnimation } from './panel-exit-animation';
@@ -189,6 +189,12 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   const [libraryTab, setLibraryTab] = useState<'sessions' | 'market'>('sessions');
   // 右栏分区：目标 / 预览。
   const [railTab, setRailTab] = useState<'plan' | 'preview'>('plan');
+  // 切页时先让当前页播完收起动画，再挂载下一页播展开动画（原速）。
+  const [librarySwitchTo, setLibrarySwitchTo] = useState<'market' | null>(null);
+  const [railSwitchTo, setRailSwitchTo] = useState<'preview' | null>(null);
+  // 每轮对话上方时间的形态，单击切换：clock = 14:32，date = 微信式带日期。
+  const [timeMode, setTimeMode] = useState<TimeDisplayMode>('clock');
+  const toggleTimeMode = useCallback(() => setTimeMode((mode) => mode === 'clock' ? 'date' : 'clock'), []);
   const [railLibraries, setRailLibraries] = useState<LibraryItem[]>([]);
   const [railMarketKind, setRailMarketKind] = useState<'plugin' | 'skill' | 'mcp'>('plugin');
   // 右栏里直接改目标条件：提交时仍走 CLI 的 /goal 命令。
@@ -224,6 +230,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   // until it has slid away.
   function setLibraryOpen(open: boolean) {
     if (!open) {
+      setLibrarySwitchTo(null);
       drawerExit.beginClose();
       setMultiSelect(false);
       setSelectedSessionIds(new Set());
@@ -231,12 +238,45 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
     }
     setLibraryOpenRaw(open);
   }
-  // 右栏收起也先播退出动画，播完再卸载；切页复用展开动画由 key={railTab} 重播。
+  // 切页先播当前页的收起动画；animationend 或兜底计时结束后再换页，由 key 变化
+  // 挂载新页播展开动画。两边时长沿用原来的收起 0.19s 与展开 0.21s。
+  function finishLibrarySwitch() {
+    if (!librarySwitchTo) return;
+    setLibraryTab(librarySwitchTo);
+    setLibrarySwitchTo(null);
+  }
+  useEffect(() => {
+    if (!librarySwitchTo) return;
+    const timer = window.setTimeout(() => {
+      setLibraryTab(librarySwitchTo);
+      setLibrarySwitchTo(null);
+    }, 190 + 80);
+    return () => window.clearTimeout(timer);
+  }, [librarySwitchTo]);
+  function beginLibrarySwitch(next: 'market') {
+    if (librarySwitchTo) return;
+    setLibrarySwitchTo(next);
+  }
+  // 右栏收起也先播退出动画，播完再卸载；切页同样先收起当前页再展开下一页。
   function closeRightRail() {
     if (rightRail === 'closed') return;
+    setRailSwitchTo(null);
     rightRailExit.beginClose();
     setRightRail('closed');
   }
+  function finishRailSwitch() {
+    if (!railSwitchTo) return;
+    setRailTab(railSwitchTo);
+    setRailSwitchTo(null);
+  }
+  useEffect(() => {
+    if (!railSwitchTo) return;
+    const timer = window.setTimeout(() => {
+      setRailTab(railSwitchTo);
+      setRailSwitchTo(null);
+    }, 190 + 80);
+    return () => window.clearTimeout(timer);
+  }, [railSwitchTo]);
   // The drawer's distance from the workspace's bottom edge — the composer
   // dock's height at this moment; live values arrive from the dock observer.
   const [drawerBottom, setDrawerBottom] = useState<number | null>(null);
@@ -540,12 +580,14 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   }, [library?.settings.userAvatar, library?.settings.assistantAvatar]);
   const rowDisplay: RowDisplay = useMemo(() => ({
     showTimestamps: library?.settings.showMessageTimestamps ?? true,
+    timeMode,
+    onToggleTimeMode: toggleTimeMode,
     avatars: { user: library?.settings.userAvatar ?? null, assistant: library?.settings.assistantAvatar ?? null },
     personaAvatar: personaAvatarUrl(library?.settings.personaId),
     expandEditsByDefault: library?.settings.expandFileEditsByDefault === true,
     toolRowDetail: library?.settings.toolRowDetail ?? 'brief',
     workspace: snapshot?.workspace
-  }), [library?.settings.showMessageTimestamps, library?.settings.userAvatar, library?.settings.assistantAvatar, library?.settings.personaId, library?.settings.expandFileEditsByDefault, library?.settings.toolRowDetail, snapshot?.workspace]);
+  }), [library?.settings.showMessageTimestamps, timeMode, toggleTimeMode, library?.settings.userAvatar, library?.settings.assistantAvatar, library?.settings.personaId, library?.settings.expandFileEditsByDefault, library?.settings.toolRowDetail, snapshot?.workspace]);
   // The stop action is defined lower in the component, but rows rendered
   // through renderEntry still need a stable callback. The ref carries the
   // latest stop closure without forcing every memoized row to re-render.
@@ -559,7 +601,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
       <EntryItem entry={entry} running={running} onOpenImage={openImageViewerRef.current} onKill={killTurn} display={rowDisplay} />
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rowDisplay.showTimestamps, rowDisplay.avatars.user, rowDisplay.avatars.assistant, rowDisplay.expandEditsByDefault, rowDisplay.toolRowDetail, rowDisplay.workspace, killTurn]
+    [rowDisplay.showTimestamps, rowDisplay.timeMode, rowDisplay.onToggleTimeMode, rowDisplay.avatars.user, rowDisplay.avatars.assistant, rowDisplay.expandEditsByDefault, rowDisplay.toolRowDetail, rowDisplay.workspace, killTurn]
   );
   // The progress sentences inside a folded turn render the same way they do
   // outside one — the same RunParagraph rows, from a ref-stable callback.
@@ -2270,14 +2312,14 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
           <button type="button" className="panel-library-toggle" aria-label={expanded ? '会话/拓展' : '会话菜单'} title={expanded ? '会话 → 拓展 → 收起' : '会话菜单'} aria-haspopup={expanded ? undefined : 'menu'} aria-expanded={expanded ? libraryOpen : sessionMenuOpen} onClick={expanded ? () => {
             // 大窗三态循环：会话 → 拓展 → 收起；再次打开回到会话，筛选与搜索保留。
             if (!libraryOpen) { setLibraryTab('sessions'); void openLibrary(); return }
-            if (libraryTab === 'sessions') { setLibraryTab('market'); return }
+            if (libraryTab === 'sessions') { beginLibrarySwitch('market'); return }
             setLibraryOpen(false);
           } : () => setSessionMenuOpen((open) => !open)}><ConversationsIcon /></button>
           <button type="button" className="panel-rail-toggle" aria-label="右侧面板" title="右侧面板：目标、预览与拓展"
             aria-expanded={rightRail !== 'closed'}
             onClick={() => {
               if (rightRail !== 'closed') {
-                if (railTab === 'plan') { setRailTab('preview'); return }
+                if (railTab === 'plan') { if (!railSwitchTo) setRailSwitchTo('preview'); return }
                 closeRightRail(); return
               }
               void (async () => {
@@ -2311,9 +2353,17 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
             <button type="button" aria-label="关闭更新提示" title="关闭" onClick={() => setUpdateNotice(null)}>×</button>
           </div>
         </div>}
-        {(rightRail !== 'closed' || rightRailExit.closing) && <RightRail key={railTab} railTab={railTab} snapshot={snapshot} preview={preview} bottom={drawerBottom ?? 0} closing={rightRail === 'closed'} onAnimationEnd={rightRailExit.endClose} onClose={closeRightRail} />}
+        {(rightRail !== 'closed' || rightRailExit.closing) && <RightRail key={railTab} railTab={railTab} snapshot={snapshot} preview={preview} bottom={drawerBottom ?? 0} closing={rightRail === 'closed' || railSwitchTo !== null} onAnimationEnd={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (railSwitchTo) { finishRailSwitch(); return; }
+          rightRailExit.endClose(event);
+        }} onClose={closeRightRail} />}
         <div className="panel-chat-body">
-        {(libraryOpen || drawerExit.closing) && drawerBottom !== null && <aside key={libraryTab} className={`panel-library-drawer${libraryOpen ? '' : ' is-closing'}`} style={{ bottom: drawerBottom ?? 0 }} aria-label="会话列表" onAnimationEnd={drawerExit.endClose}>
+        {(libraryOpen || drawerExit.closing) && drawerBottom !== null && <aside key={libraryTab} className={`panel-library-drawer${libraryOpen && !librarySwitchTo ? '' : ' is-closing'}`} style={{ bottom: drawerBottom ?? 0 }} aria-label="会话列表" onAnimationEnd={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (librarySwitchTo) { finishLibrarySwitch(); return; }
+          drawerExit.endClose(event);
+        }}>
           <LibraryHeader tab={libraryTab} busy={libraryBusy} multiSelect={multiSelect} atLimit={recentSessions.length >= UNARCHIVED_LIMIT} limitHint={`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个，先归档一个再新建`} onBack={() => setLibraryOpen(false)} onToggleMulti={() => { if (multiSelect) { setMultiSelect(false); clearSelection(); } else { setMultiSelect(true); setDeleteId(null); setRenameId(null); } }} onImport={() => { void run(async (bridge) => { await bridge.importConversation?.(); }); }} onNew={() => { void createConversation(); }} />
           {libraryTab === 'sessions' && <>
           <div className="panel-library-tabs" role="tablist" aria-label="会话状态">

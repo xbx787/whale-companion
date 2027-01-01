@@ -27,7 +27,7 @@ export function toolCountGroups(tools: TimelineEntry[]): Array<[string, number]>
  * A quiet footer that closes a segment of work, Claude Code style ("Worked
  * for…"): elapsed time, main-model tokens and the tool count — the last two
  * each open a hover list on focus. The tools list is one line of type counts,
- * every type carrying its own count ("编辑 ×6" "执行命令 ×12"). Failure counts
+ * every type carrying its own count ("编辑 ×6" "命令 ×12"). Failure counts
  * and failure details are not shown in the footer or its hover tip. It never
  * folds the entries above it — those stay visible on their own.
  */
@@ -130,7 +130,6 @@ export function TurnStats({ entries, metrics, running, showMissingUsage = false 
       {effectiveUsage
         ? <>
             总 {compactTokens(effectiveUsage.total)} token
-            {(effectiveUsage.output ?? 0) > 0 && <> · 输出 {compactTokens(effectiveUsage.output ?? 0)} token</>}
             {rateLabel && <> · {rateLabel}</>}
           </>
         : estimating ? `≈${compactTokens(estimatedOutput)} token` : missingUsage ? '用量未记录' : '正在统计 token…'}
@@ -151,12 +150,11 @@ export function TurnStats({ entries, metrics, running, showMissingUsage = false 
           {spendTotal.amount !== null && <span className="panel-turn-usage-total-amount">{spendTotal.amount}</span>}
         </span>}
         {hitRate !== null && <span className="panel-turn-hit-rate"><span>缓存命中率</span><span className="panel-turn-hit-rate-value">{hitRate}%</span></span>}
-        <span className="panel-turn-usage-note">总 token 含输入与输出；速度按输出 token 计算</span>
         <span className="panel-turn-usage-note">不含子代理和辅助调用</span>
       </span>}
     </span>}
     {toolCount > 0 && <span className="panel-turn-usage panel-turn-tools" tabIndex={0}>
-      使用了{toolCount}次工具
+      使用了 {toolCount} 次工具
       <span className="panel-turn-usage-tip panel-turn-tools-tip" role="tooltip">
         <span className="panel-turn-tools-count">
           {countGroups.map(([label, count]) => <span key={label}>{label} ×{count}</span>)}

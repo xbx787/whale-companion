@@ -18,11 +18,11 @@ describe('TurnStats', () => {
       tool('c', 'Read', '{"file_path":"D:\\\\projects\\\\panel.tsx"}'),
       tool('d', 'Edit', '{"file_path":"panel.tsx"}', 'error')
     ]} />)
-    expect(html).toContain('使用了4次工具')
+    expect(html).toContain('使用了 4 次工具')
     // One line of type counts, most used first, spaced — never glued with
     // punctuation, and files are not named. Every type carries its count,
     // even a single run ("×1").
-    expect(html).toContain('<span>读取 ×2</span><span>执行命令 ×1</span><span>编辑 ×1</span>')
+    expect(html).toContain('<span>读取 ×2</span><span>命令 ×1</span><span>编辑 ×1</span>')
     expect(html).not.toContain('·')
     expect(html).not.toContain('README')
     // Failure count and failure details are hidden entirely.
@@ -31,7 +31,7 @@ describe('TurnStats', () => {
     expect(html).not.toContain('panel-turn-tools-errors')
     expect(html).not.toContain('panel-turn-tools-line')
     // The count sits after the token figure, as asked.
-    expect(html.indexOf('token')).toBeLessThan(html.indexOf('使用了4次工具'))
+    expect(html.indexOf('token')).toBeLessThan(html.indexOf('使用了 4 次工具'))
   })
 
   it('shows the running dot and token line before any output arrives', () => {
@@ -53,8 +53,20 @@ describe('TurnStats', () => {
       startedAt: '2026-10-10T10:00:00.000Z', finishedAt: '2026-10-10T10:00:08.000Z',
       usage: { total: 1234, input: 1000, output: 200 }
     }} />)
-    // 200 generated tokens over 8 s of wall clock.
-    expect(html).toContain('总 1.2K token · 输出 200 token · 25 token/s')
+    // 200 generated tokens over 8 s of wall clock. 行内只留总 token 与速度，
+    // 不再单独列出输出量（提示里的明细行仍在）。
+    expect(html).toContain('总 1.2K token · 25 token/s')
+    expect(html).not.toContain('输出 200 token')
+  })
+
+  it('keeps only the last note line under the tip', () => {
+    const html = renderToStaticMarkup(<TurnStats running={false} entries={[]} metrics={{
+      startedAt: '2026-10-10T10:00:00.000Z', finishedAt: '2026-10-10T10:00:08.000Z',
+      usage: { total: 1234, input: 1000, output: 200 }
+    }} />)
+    expect(html).toContain('不含子代理和辅助调用')
+    expect(html).not.toContain('总 token 含输入与输出')
+    expect(html).not.toContain('速度按输出 token 计算')
   })
 
   it('divides output by generation time, not by the whole turn', () => {
@@ -95,10 +107,11 @@ describe('TurnStats', () => {
       startedAt: new Date(Date.now() - 10_000).toISOString(),
       usage: { total: 3000, input: 2000, output: 0 }
     }} />)
-    // 300 字符 ÷ 1.5 ≈ 200 token：思考中「输出」不再挂着 0；速度则一律等到
-    // 结算后才有（思考中途这个后端不报输出量，估算速率不可信）。
+    // 300 字符 ÷ 1.5 ≈ 200 token：思考中提示里的输出明细按估算值走，不再挂着 0；
+    // 行内只显示总 token，速度一律等到结算后才有。
     expect(html).toContain('输出')
     expect(html).toContain('>200<')
+    expect(html).not.toContain('输出 200 token')
     expect(html).not.toContain('token/s')
     // 没有流式文字时不该凭空造数。
     const idle = renderToStaticMarkup(<TurnStats running entries={[]} metrics={{

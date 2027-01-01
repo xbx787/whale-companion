@@ -31,10 +31,12 @@ describe('ThinkingItem', () => {
     expect(html).toContain('先确认一下文件结构。')
   })
 
-  it('renders a finished block collapsed with its frozen 已思考 duration', () => {
+  it('renders a finished block collapsed with its frozen 思考 duration', () => {
     const html = renderToStaticMarkup(<ThinkingItem entry={{ ...block, endedAt: '2026-10-09T00:00:07.000Z' }} running={false} />)
     expect(html).toContain('panel-thought')
-    expect(html).toContain('已思考')
+    expect(html).toContain('>思考<')
+    expect(html).not.toContain('已思考')
+    expect(html).not.toContain('思考中')
     expect(html).toContain('7s')
     expect(html).not.toContain('is-streaming')
     expect(html).not.toContain('panel-live-label')

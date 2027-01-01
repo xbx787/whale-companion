@@ -11,6 +11,21 @@ export function timeText(iso: string): string {
   return Number.isNaN(parsed.valueOf()) ? iso : parsed.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** 每轮对话上方的时间形态：clock 只显示时分，date 按微信的同年/跨年逻辑带日期。 */
+export type TimeDisplayMode = 'clock' | 'date';
+
+/** 24 小时制。clock = 14:32；date = 同年 12月31日 14:32，跨年 2026年12月31日 14:32。 */
+export function turnTimeText(iso: string, mode: TimeDisplayMode, now: number = Date.now()): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.valueOf())) return iso;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const clock = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  if (mode === 'clock') return clock;
+  const date = `${at.getMonth() + 1}月${at.getDate()}日`;
+  const currentYear = new Date(now).getFullYear();
+  return at.getFullYear() === currentYear ? `${date} ${clock}` : `${at.getFullYear()}年${date} ${clock}`;
+}
+
 /** "10-13 12:30" — short, absolute, the way a row's info line reads it. */
 export function stampText(iso: string): string {
   const at = new Date(iso);

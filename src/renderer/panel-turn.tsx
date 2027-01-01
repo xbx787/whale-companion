@@ -37,18 +37,17 @@ export function TurnBlock({ user, asides, head, tail, runAnchor, firstReplyId, l
       aria-label={`${kindLabels.assistant}，${timeText(runAnchor.time)}`}>
       <div className="panel-event-avatar" aria-hidden="true" onContextMenu={showAsides ? onAvatarMenu : undefined}>
         <AvatarGlyph kind="assistant" fallback="鲸" name={display.avatars.assistant} presetSrc={display.personaAvatar} />
-        {display.showTimestamps && <time className="panel-event-time" dateTime={runAnchor.time}>{timeText(runAnchor.time)}</time>}
         <span className="panel-event-line" />
       </div>
       <div className="panel-event-body">
         {head.length > 0 && <TurnProcess segments={head} renderEntry={renderEntry} renderNote={renderNote}
-          renderUser={(entry) => <TimelineItem entry={entry} display={display} onKill={onKill} onOpenImage={onOpenImage} />} />}
+          renderUser={(entry) => <TimelineItem entry={entry} display={display} onKill={onKill} onOpenImage={onOpenImage} showTime={false} />} />}
         {tail.map((segment, segmentIndex) => segment.kind === 'note'
           ? <RunParagraph key={segment.entry.id} entry={segment.entry} onOpenImage={onOpenImage} />
           : segment.kind === 'work'
             ? <WorkCluster key={segment.id} items={segment.items} running={live && segmentIndex === tail.length - 1} renderEntry={renderEntry} />
             : segment.kind === 'user'
-              ? <TimelineItem key={segment.entry.id} entry={segment.entry} display={display} onKill={onKill} onOpenImage={onOpenImage} />
+              ? <TimelineItem key={segment.entry.id} entry={segment.entry} display={display} onKill={onKill} onOpenImage={onOpenImage} showTime={false} />
               : null)}
       </div>
     </article>}

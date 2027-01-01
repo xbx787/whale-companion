@@ -722,7 +722,7 @@ export function SettingsPage() {
             onClick={() => { void update({ enableAutoTitleGeneration: !(settings?.enableAutoTitleGeneration ?? true) }) }} />
         </div>
         <div className="settings-row">
-          <div className="settings-copy"><label id="timestamps-label">消息时间戳</label><p>每条消息旁显示时间。</p></div>
+          <div className="settings-copy"><label id="timestamps-label">消息时间戳</label><p>每轮对话上方显示时间，单击可切换格式。</p></div>
           <button type="button" role="switch" aria-labelledby="timestamps-label" aria-checked={settings?.showMessageTimestamps ?? true}
             className={`settings-switch${settings?.showMessageTimestamps ?? true ? ' is-on' : ''}`} disabled={!settings || busy}
             onClick={() => { void update({ showMessageTimestamps: !(settings?.showMessageTimestamps ?? true) }) }} />

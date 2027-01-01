@@ -15,10 +15,10 @@ const TOOL_LABELS: Record<string, string> = {
   multiedit: '批量编辑',
   notebookread: '读取笔记',
   notebookedit: '编辑笔记',
-  bash: '执行命令',
+  bash: '命令',
   // DSH 内核的 shell 工具在 Windows 上叫 pwsh；标签保持和 bash 一致。
-  pwsh: '执行命令',
-  powershell: '执行命令',
+  pwsh: '命令',
+  powershell: '命令',
   bashoutput: '读取输出',
   killshell: '停止命令',
   glob: '查找文件',

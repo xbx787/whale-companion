@@ -101,6 +101,34 @@
         "to": "whale-tray-icon-pixel-48.png"
       },
       {
+        "from": "src/renderer/assets/whale-tray-icon-pixel-wait-16.png",
+        "to": "whale-tray-icon-pixel-wait-16.png"
+      },
+      {
+        "from": "src/renderer/assets/whale-tray-icon-pixel-wait-20.png",
+        "to": "whale-tray-icon-pixel-wait-20.png"
+      },
+      {
+        "from": "src/renderer/assets/whale-tray-icon-pixel-wait-21.png",
+        "to": "whale-tray-icon-pixel-wait-21.png"
+      },
+      {
+        "from": "src/renderer/assets/whale-tray-icon-pixel-wait-24.png",
+        "to": "whale-tray-icon-pixel-wait-24.png"
+      },
+      {
+        "from": "src/renderer/assets/whale-tray-icon-pixel-wait-32.png",
+        "to": "whale-tray-icon-pixel-wait-32.png"
+      },
+      {
+        "from": "src/renderer/assets/whale-tray-icon-pixel-wait-40.png",
+        "to": "whale-tray-icon-pixel-wait-40.png"
+      },
+      {
+        "from": "src/renderer/assets/whale-tray-icon-pixel-wait-48.png",
+        "to": "whale-tray-icon-pixel-wait-48.png"
+      },
+      {
         "from": "src/renderer/assets/whale-tray-icon-pixel.ico",
         "to": "whale-tray-icon-pixel.ico"
       },

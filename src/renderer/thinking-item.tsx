@@ -38,7 +38,7 @@ function ThoughtIcon() {
  */
 export const ThinkingItem = memo(function ThinkingItem({ entry, running }: { entry: TimelineEntry; running: boolean }) {
   // 是否“思考中”只由数据决定：只要这一条还没写 endedAt，它就是在流式。
-  // 之前还要求 running，导致任务运行中最后一段思考有时被标成「已思考」，
+  // 之前还要求 running，导致任务运行中最后一段思考有时被标成「思考」，
   // 而底部的工作指示同时显示「正在思考」。
   const streaming = !entry.endedAt
   const [open, setOpen] = useState(false)
@@ -91,7 +91,7 @@ export const ThinkingItem = memo(function ThinkingItem({ entry, running }: { ent
   const elapsed = entry.endedAt || streaming ? thinkingElapsedSeconds(entry, now) : null
   // 时长统一用 mm:ss；不足一秒就是 00:00。
   const duration = elapsed === null ? null : thinkingDurationText(elapsed)
-  const label = streaming ? '思考中' : '已思考'
+  const label = streaming ? '思考中' : '思考'
   return <details className={`panel-thought${streaming ? ' is-streaming' : ''}`} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary aria-label={`${label}${duration ? ` ${duration}` : ''}，单击${open ? '收起' : '展开'}思考内容`}>
       <ThoughtIcon />

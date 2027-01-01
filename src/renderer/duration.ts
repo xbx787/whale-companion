@@ -17,7 +17,7 @@ export function formatToolDuration(ms: number): string {
   return formatDuration(value / 1_000)
 }
 
-/** 标签为「执行命令」的工具用整数秒；超过一分钟统一走 mm:ss。 */
+/** 标签为「命令」的工具用整数秒；超过一分钟统一走 mm:ss。 */
 export function formatCommandDuration(ms: number): string {
   const value = Math.max(0, ms)
   if (value >= 60_000) return formatDuration(value / 1_000)

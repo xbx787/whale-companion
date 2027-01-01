@@ -78,13 +78,13 @@ describe('DSH 子代理托盘', () => {
       callId: 't1', toolName: 'pwsh', input: { command: 'dir' }
     }, 's1')
     expect(snapshots[0].timeline).toHaveLength(1)
-    expect(snapshots[0].timeline![0].text).toBe('执行命令（执行中）')
+    expect(snapshots[0].timeline![0].text).toBe('命令（执行中）')
 
     privateClient.handleSubagentEvent({
       sessionId: 's1', parentCallId: 'call-1', phase: 'result',
       callId: 't1', toolName: 'pwsh', output: [{ type: 'text', text: '完成' }], isError: false
     }, 's1')
-    expect(snapshots[0].timeline![0].text).toBe('执行命令（已完成）')
+    expect(snapshots[0].timeline![0].text).toBe('命令（已完成）')
     expect(snapshots[0].timeline![0].tool).toMatchObject({ status: 'done', output: '完成' })
   })
 

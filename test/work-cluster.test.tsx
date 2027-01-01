@@ -35,17 +35,17 @@ describe('workFacts', () => {
     expect(facts.toolCount).toBe(3)
     expect(facts.thinkingSeconds).toBe(12)
     expect(facts.elapsedSeconds).toBe(26)
-    expect(workFactsText(facts)).toBe('用时 00:26，思考 00:12，3 项操作，执行命令 ×2、读取 ×1')
+    expect(workFactsText(facts)).toBe('用时 00:26，思考 00:12，3 项操作，命令 ×2、读取 ×1')
   })
 
   it('runs the clock from the start while the stretch is still going', () => {
     const facts = workFacts([thought('t1', 0, 3), tool('x1', 'Bash', 3, 'running')], start + 9_000, true)
-    expect(workFactsText(facts)).toBe('用时 00:09，思考 00:03，1 项操作，执行命令 ×1')
+    expect(workFactsText(facts)).toBe('用时 00:09，思考 00:03，1 项操作，命令 ×1')
   })
 
   it('names the tail of a long tool list by category', () => {
     const items = ['Bash', 'Read', 'Grep', 'Task'].map((name, index) => tool(`x${index}`, name, index))
-    expect(workFacts(items, start, false).toolSummary).toBe('执行命令 ×1、读取 ×1、搜索 ×1 等 4 类')
+    expect(workFacts(items, start, false).toolSummary).toBe('命令 ×1、读取 ×1、搜索 ×1 等 4 类')
   })
 })
 

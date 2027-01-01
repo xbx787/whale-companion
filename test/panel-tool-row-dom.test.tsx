@@ -89,7 +89,7 @@ describe('工具行信息详细程度', () => {
   it('仅名称档不显示附加信息', async () => {
     await mount(withNote, 'name')
     expect(container.querySelector('.panel-tool-argument')).toBeNull()
-    expect(container.querySelector('code')?.textContent).toBe('执行命令')
+    expect(container.querySelector('code')?.textContent).toBe('命令')
   })
 
   it('简略档也显示改动的加号减号数字', async () => {

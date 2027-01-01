@@ -9,7 +9,7 @@ import { sameTimelineEntry, type TurnSegment } from './timeline-groups'
 export interface WorkFacts {
   steps: number
   toolCount: number
-  /** "执行命令 ×2、读取 ×1、搜索 ×1 等 4 类" — what actually ran, most used first. */
+  /** "命令 ×2、读取 ×1、搜索 ×1 等 4 类" — what actually ran, most used first. */
   toolSummary: string
   thinkingSeconds: number
   elapsedSeconds: number | null
@@ -31,7 +31,9 @@ const ACTION_WORDS: Record<string, { doing: string; done: string }> = {
   edit: { doing: '编辑文件', done: '编辑了文件' },
   multiedit: { doing: '批量编辑文件', done: '批量编辑了文件' },
   notebookedit: { doing: '编辑笔记本', done: '编辑了笔记本' },
-  bash: { doing: '执行命令', done: '执行了命令' },
+  bash: { doing: '命令', done: '执行了命令' },
+  pwsh: { doing: '命令', done: '执行了命令' },
+  powershell: { doing: '命令', done: '执行了命令' },
   glob: { doing: '搜索文件', done: '搜索了文件' },
   grep: { doing: '搜索文件', done: '搜索了文件' },
   search: { doing: '搜索文件', done: '搜索了文件' },
@@ -47,7 +49,7 @@ const ACTION_WORDS: Record<string, { doing: string; done: string }> = {
 }
 
 /** `done` distinguishes a live call from a finished stretch: 正在工作 says
- *  「执行命令」/「读取文件」, 已工作 says 「执行了命令」/「读取了文件」. */
+ *  「命令」/「读取文件」, 已工作 says 「执行了命令」/「读取了文件」. */
 export function workPhrase(name: string, done = true): string {
   const words = ACTION_WORDS[name.trim().toLowerCase()]
   if (words) return done ? words.done : words.doing
@@ -116,7 +118,7 @@ function Chevron() {
   return <svg className="panel-cluster-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4.8 5.2 5.2L8 15.2" /></svg>
 }
 
-/** The header's state word, shaped after a thinking row's 「思考中/已思考」:
+/** The header's state word, shaped after a thinking row's 「思考中/思考」:
  *  live while the stretch runs, settled once it ends. The bare clock beside it
  *  stays the only number on the row. */
 function ClusterLabel({ running, label }: { running: boolean; label: 'work' | 'thought' }) {

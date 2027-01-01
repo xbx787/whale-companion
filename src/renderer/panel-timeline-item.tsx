@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import type { TimelineEntry, ToolRowDetail } from '../shared/contracts'
 import { mcpServerLabel, mcpToolRef, toolLabel } from '../shared/tool-labels'
 import { formatDuration } from './duration'
-import { abbreviateWorkspace, MessageBody, stripAnsi, timeText, toolImagePath } from './panel-message'
+import { abbreviateWorkspace, MessageBody, stripAnsi, timeText, toolImagePath, turnTimeText, type TimeDisplayMode } from './panel-message'
 import { AvatarGlyph, ToolElapsed } from './panel-atoms'
 import { RunningDots } from './running-dots'
 import { kindLabels, senderBadge } from './panel-utils'
@@ -21,6 +21,10 @@ const KILL_AFTER_MS = 60_000;
 /** The display preferences a row needs beyond its entry itself. */
 export interface RowDisplay {
   showTimestamps: boolean
+  /** 每轮对话上方时间的形态；缺省为只显示时分的 clock。 */
+  timeMode?: TimeDisplayMode
+  /** 单击时间行切换形态（全部时间一起变）。 */
+  onToggleTimeMode?: () => void
   avatars: { user: string | null; assistant: string | null }
   /** Built-in avatar of the current persona, used when no custom one exists. */
   personaAvatar?: string | null
@@ -32,8 +36,9 @@ export interface RowDisplay {
   workspace?: string
 }
 
-export const TimelineItem = memo(function TimelineItem({ entry, running = false, onOpenImage, onAvatarMenu, onKill, display }: { entry: TimelineEntry; running?: boolean; onOpenImage?: (name: string, url: string) => void; onAvatarMenu?: (event: MouseEvent<HTMLElement>) => void; onKill?: () => void; display: RowDisplay }) {
+export const TimelineItem = memo(function TimelineItem({ entry, running = false, onOpenImage, onAvatarMenu, onKill, display, showTime = true }: { entry: TimelineEntry; running?: boolean; onOpenImage?: (name: string, url: string) => void; onAvatarMenu?: (event: MouseEvent<HTMLElement>) => void; onKill?: () => void; display: RowDisplay; showTime?: boolean }) {
   const timeLabel = timeText(entry.time);
+  const turnTime = turnTimeText(entry.time, display.timeMode ?? 'clock');
   const toolPreview = entry.kind === 'tool' ? (entry.text.trim().split(/\r?\n/, 1)[0] || '工具活动') : '';
   const legacyToolDetail = entry.kind === 'tool' ? entry.text.trim().split(/\r?\n/).slice(1).join('\n').trim() : '';
   const toolName = entry.kind === 'tool' ? (entry.tool?.name ?? toolPreview.split(' · ')[0].split('（')[0]) : '';
@@ -136,7 +141,7 @@ export const TimelineItem = memo(function TimelineItem({ entry, running = false,
           <span className="panel-tool-diff-add">+{diff.added}</span>
           {diff.removed > 0 && <span className="panel-tool-diff-del">−{diff.removed}</span>}
         </span>}
-        <ToolElapsed startedAt={entry.tool?.startedAt} durationMs={entry.tool?.durationMs} running={status === 'running'} command={rowLabel === '执行命令'} />
+        <ToolElapsed startedAt={entry.tool?.startedAt} durationMs={entry.tool?.durationMs} running={status === 'running'} command={rowLabel === '命令'} />
         {openImagePath && <button type="button" className="panel-tool-open-image" title="用系统默认程序打开原图" aria-label="查看原图"
           onClick={(event) => { event.preventDefault(); event.stopPropagation(); void petBridge().openPath(openImagePath); }}>查看原图</button>}
         {status === 'running' && killable
@@ -191,55 +196,64 @@ export const TimelineItem = memo(function TimelineItem({ entry, running = false,
     ? { ...entry, text: entry.text.slice(routePrefix[0].length) }
     : sourceMatch ? { ...entry, text: entry.text.slice(sourceMatch[0].length) } : entry;
   return (
-    <article className={`panel-event panel-event-${entry.kind}${sender && entry.kind === 'user' ? ' is-foreign' : ''}`} data-entry-id={entry.id} aria-label={`${sender ? sender.name : kindLabels[entry.kind]}，${timeLabel}`}>
-      <div className="panel-event-avatar" aria-hidden="true" onContextMenu={onAvatarMenu}>
-        {entry.kind === 'user' || entry.kind === 'assistant'
-          ? <AvatarGlyph kind={entry.kind}
-              fallback={senderFace?.badge ?? (entry.kind === 'user' ? '你' : '鲸')}
-              name={senderFace ? null : entry.kind === 'user' ? display.avatars.user : display.avatars.assistant}
-              presetSrc={entry.kind === 'user' ? null : display.personaAvatar} />
-          : <span className="panel-event-glyph">系</span>}
-        {display.showTimestamps && <time className="panel-event-time" dateTime={entry.time}>{timeLabel}</time>}
-        <span className="panel-event-line" />
-      </div>
-      <div className="panel-event-body">
-        {sender && !sender.target && (
-          <span className="panel-event-tag-slot">
-            <span className="route-link" aria-hidden="true">
-              <svg className="route-arc" viewBox="0 0 10 25.5" preserveAspectRatio="none">
-                <path d="M0 0 A10 10 0 0 1 10 10 V18.5" vectorEffect="non-scaling-stroke" />
-              </svg>
-              <i className="route-dot is-top" />
-              <i className="route-tip" />
+    <>
+      {entry.kind === 'user' && showTime && display.showTimestamps && (
+        <button type="button" className="panel-turn-time" title="点击切换时间格式" aria-label={`本轮时间 ${turnTime}，点击切换显示格式`} onClick={() => display.onToggleTimeMode?.()}>
+          <time dateTime={entry.time}>{turnTime}</time>
+        </button>
+      )}
+      <article className={`panel-event panel-event-${entry.kind}${sender && entry.kind === 'user' ? ' is-foreign' : ''}`} data-entry-id={entry.id} aria-label={`${sender ? sender.name : kindLabels[entry.kind]}，${timeLabel}`}>
+        <div className="panel-event-avatar" aria-hidden="true" onContextMenu={onAvatarMenu}>
+          {entry.kind === 'user' || entry.kind === 'assistant'
+            ? <AvatarGlyph kind={entry.kind}
+                fallback={senderFace?.badge ?? (entry.kind === 'user' ? '你' : '鲸')}
+                name={senderFace ? null : entry.kind === 'user' ? display.avatars.user : display.avatars.assistant}
+                presetSrc={entry.kind === 'user' ? null : display.personaAvatar} />
+            : <span className="panel-event-glyph">系</span>}
+          <span className="panel-event-line" />
+        </div>
+        <div className="panel-event-body">
+          {sender && !sender.target && (
+            <span className="panel-event-tag-slot">
+              <span className="route-link" aria-hidden="true">
+                <svg className="route-arc" viewBox="0 0 10 25.5" preserveAspectRatio="none">
+                  <path d="M0 0 A10 10 0 0 1 10 10 V18.5" vectorEffect="non-scaling-stroke" />
+                </svg>
+                <i className="route-dot is-top" />
+                <i className="route-tip" />
+              </span>
+              <span className="panel-event-sender">{sender.name}</span>
             </span>
-            <span className="panel-event-sender">{sender.name}</span>
-          </span>
-        )}
-        <MessageBody entry={bodyEntry} running={running} onOpenImage={onOpenImage} />
-        {entry.kind === 'user' && entry.halted && (
-          <span className="panel-event-halted">这条消息没有发出</span>
-        )}
-        {sender?.target && (
-          <span className="panel-event-route">
-            <span className="route-link" aria-hidden="true">
-              <svg className="route-arc" viewBox="0 0 10 25.5" preserveAspectRatio="none">
-                <path d="M0 0 A10 10 0 0 1 10 10 V18.5" vectorEffect="non-scaling-stroke" />
-              </svg>
-              <i className="route-dot is-top" />
-              <i className="route-tip" />
+          )}
+          <MessageBody entry={bodyEntry} running={running} onOpenImage={onOpenImage} />
+          {entry.kind === 'user' && entry.halted && (
+            <span className="panel-event-halted">这条消息没有发出</span>
+          )}
+          {sender?.target && (
+            <span className="panel-event-route">
+              <span className="route-link" aria-hidden="true">
+                <svg className="route-arc" viewBox="0 0 10 25.5" preserveAspectRatio="none">
+                  <path d="M0 0 A10 10 0 0 1 10 10 V18.5" vectorEffect="non-scaling-stroke" />
+                </svg>
+                <i className="route-dot is-top" />
+                <i className="route-tip" />
+              </span>
+              <span className={`route-box ${routeTone(sender.side, 'from')}`}>{sender.name}</span>
+              <span className="route-arrow" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 6.2h7.4V2.9L15.2 8l-5.8 5.1V9.8H2z" /></svg>
+              </span>
+              <span className={`route-box ${routeTone(sender.side, 'to')}`}>{sender.target}</span>
             </span>
-            <span className={`route-box ${routeTone(sender.side, 'from')}`}>{sender.name}</span>
-            <span className="route-arrow" aria-hidden="true">
-              <svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 6.2h7.4V2.9L15.2 8l-5.8 5.1V9.8H2z" /></svg>
-            </span>
-            <span className={`route-box ${routeTone(sender.side, 'to')}`}>{sender.target}</span>
-          </span>
-        )}
-      </div>
-    </article>
+          )}
+        </div>
+      </article>
+    </>
   );
 }, (prev, next) => prev.running === next.running && sameTimelineEntry(prev.entry, next.entry) &&
+  prev.showTime === next.showTime &&
   prev.display.showTimestamps === next.display.showTimestamps &&
+  (prev.display.timeMode ?? 'clock') === (next.display.timeMode ?? 'clock') &&
+  (prev.display.onToggleTimeMode ?? null) === (next.display.onToggleTimeMode ?? null) &&
   (prev.display.avatars.user ?? null) === (next.display.avatars.user ?? null) &&
   (prev.display.avatars.assistant ?? null) === (next.display.avatars.assistant ?? null) &&
   (prev.display.personaAvatar ?? null) === (next.display.personaAvatar ?? null) &&

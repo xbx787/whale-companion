@@ -23,6 +23,12 @@ TRAY_OUTPUTS = {
     40: ASSETS / "whale-tray-icon-pixel-40.png",
     48: ASSETS / "whale-tray-icon-pixel-48.png",
 }
+# 等待用户回应时托盘图标闪烁用的变暗帧（和正常帧交替显示）。
+TRAY_WAIT_OUTPUTS = {
+    size: ASSETS / f"whale-tray-icon-pixel-wait-{size}.png"
+    for size in TRAY_OUTPUTS
+}
+WAIT_ALPHA_RATIO = 0.3
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 MASTER_SIZE = 512
 # 大尺寸填满画布；小尺寸按档位留边，16–20 留 2px 左右，24–32 留 2–3px，40 以上尽量满。
@@ -121,14 +127,25 @@ def save_ico(master: Image.Image) -> None:
             icon.write(data)
 
 
+def wait_frame_for(size: int, master: Image.Image) -> Image.Image:
+    frame = frame_for(size, master)
+    alpha = frame.getchannel("A").point(lambda value: round(value * WAIT_ALPHA_RATIO))
+    frame.putalpha(alpha)
+    return frame
+
+
 def main() -> None:
     master = master_sprite()
     master.save(PNG_OUTPUT, optimize=True)
     for size, path in TRAY_OUTPUTS.items():
         frame_for(size, master).save(path, optimize=True)
+    for size, path in TRAY_WAIT_OUTPUTS.items():
+        wait_frame_for(size, master).save(path, optimize=True)
     save_ico(master)
     print(PNG_OUTPUT)
     for path in TRAY_OUTPUTS.values():
+        print(path)
+    for path in TRAY_WAIT_OUTPUTS.values():
         print(path)
     print(ICO_OUTPUT)
 

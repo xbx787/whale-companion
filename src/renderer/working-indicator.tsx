@@ -43,6 +43,8 @@ export function workingPhrase(input: { sending: boolean; thinking: boolean; stat
       // Chinese labels are verb phrases — "正在读取", not "正在执行 读取". Tools
       // without a label keep their own name and the wordier wording.
       if (label === '子代理') return '正在执行子代理'
+      // 命令类工具的标签是「命令」，状态条读成完整的「正在执行命令」。
+      if (label === '命令') return '正在执行命令'
       if (label === '外部工具' || label === '工具') return `正在使用${label}`
       return label === input.tool ? `正在执行 ${input.tool}` : `正在${label}`
     }

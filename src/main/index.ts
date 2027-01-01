@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, screen, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, screen, shell, Tray, type NativeImage } from 'electron'
 import { appendFileSync, cpSync, existsSync, mkdirSync, promises as fsp, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { homedir } from 'node:os'
@@ -38,6 +38,7 @@ import { RoastService } from './roast-service'
 import { generateRoast } from './roast-generate'
 import { captureScreenBase64 } from './eye-service'
 import { LocalAsr } from './local-asr'
+import { createTrayBlinker, hasWaitingConversation } from './tray-wait-blink'
 import { resolveSherpaModule, VoiceModelStore } from './voice-model'
 import { WinMcpClient } from './win-mcp-client'
 import { registerSettingsIpc } from './ipc-settings'
@@ -183,6 +184,7 @@ let settingsWindow: BrowserWindow | undefined
 let onboardingWindow: BrowserWindow | undefined
 let balanceWindowReady = false
 let tray: Tray | undefined
+let trayBlinker: ReturnType<typeof createTrayBlinker<NativeImage>> | undefined
 let contextMenu: Menu | undefined
 let panelOpen = false
 /** 面板已显示但还透明着，等渲染层报上第一次布局再亮出，避免先闪一个占位小窗。 */
@@ -916,6 +918,8 @@ function flushSnapshot(): void {
   if (!controller) return
   const snapshot = snapshotWithSideStatuses()
   if (rendererAvatarState) snapshot.avatarState = rendererAvatarState
+  // 任意对话（含侧会话）在紫色等待状态时，任务栏托盘图标闪烁。
+  trayBlinker?.update(hasWaitingConversation(snapshot))
   // The delta belongs to the displayed conversation's runtime; a cold
   // conversation (no runtime) is a full send by construction.
   const runtime = controller.displayedRuntime()
@@ -2128,6 +2132,21 @@ function createTray(): void {
     { label: '退出', click: () => app.quit() }
   ])
   tray = new Tray(icon)
+  // 任意对话在等用户回应时，任务栏托盘图标在正常帧与变暗帧之间闪烁。
+  const waitAsset = app.isPackaged
+    ? path.join(process.resourcesPath, `whale-tray-icon-pixel-wait-${traySize}.png`)
+    : path.join(projectRoot, 'src', 'renderer', 'assets', `whale-tray-icon-pixel-wait-${traySize}.png`)
+  let waitIcon = icon
+  try {
+    const dim = nativeImage.createEmpty()
+    dim.addRepresentation({ scaleFactor: scale, buffer: readFileSync(waitAsset) })
+    if (!dim.isEmpty()) waitIcon = dim
+  } catch { /* 变体资源缺失时保持原图标，不闪烁。 */ }
+  trayBlinker = createTrayBlinker<NativeImage>({
+    base: icon,
+    dim: waitIcon,
+    apply: (image) => { if (tray && !tray.isDestroyed()) tray.setImage(image) }
+  })
   tray.setToolTip('小鲸')
   tray.setContextMenu(contextMenu)
   tray.on('click', () => {
@@ -3165,6 +3184,8 @@ app.on('before-quit', (event) => {
   void sideChat.discardAll()
   if (balanceWindow && !balanceWindow.isDestroyed()) balanceWindow.destroy()
   balanceWindow = undefined
+  trayBlinker?.update(false)
+  trayBlinker = undefined
   tray?.destroy()
   tray = undefined
   void Promise.race([

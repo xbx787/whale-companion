@@ -79,6 +79,11 @@ describe('the right rail', () => {
     expect(host.textContent).toContain('当前没有计划')
 
     await act(async () => { toggle().click() })
+    // 切页先收起当前页（is-closing 播退出动画），播完才挂载预览页。
+    expect(host.querySelector('.panel-right-rail')?.classList.contains('is-closing')).toBe(true)
+    expect(host.textContent).toContain('当前没有计划')
+    expect(host.textContent).not.toContain('这里显示最近生成或修改的代码、文档')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 320)) })
     expect(host.textContent).toContain('这里显示最近生成或修改的代码、文档')
     expect(host.querySelector('.panel-right-rail')?.classList.contains('is-closing')).toBe(false)
 

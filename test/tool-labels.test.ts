@@ -7,14 +7,14 @@ describe('toolLabel', () => {
     expect(toolLabel('Write')).toBe('写入')
     expect(toolLabel('Edit')).toBe('编辑')
     expect(toolLabel('MultiEdit')).toBe('批量编辑')
-    expect(toolLabel('Bash')).toBe('执行命令')
+    expect(toolLabel('Bash')).toBe('命令')
     expect(toolLabel('Grep')).toBe('搜索')
     expect(toolLabel('Glob')).toBe('查找文件')
   })
 
   it('matches regardless of the casing the CLI reports', () => {
     expect(toolLabel('read')).toBe('读取')
-    expect(toolLabel(' bash ')).toBe('执行命令')
+    expect(toolLabel(' bash ')).toBe('命令')
   })
 
   it('covers the newer CLI tools too, Search and the mode switches included', () => {
@@ -28,7 +28,7 @@ describe('toolLabel', () => {
   })
 
   it('labels the DSH first-party tools too, underscores and all', () => {
-    expect(toolLabel('pwsh')).toBe('执行命令')
+    expect(toolLabel('pwsh')).toBe('命令')
     expect(toolLabel('read_image')).toBe('读取图片')
     expect(toolLabel('job_output')).toBe('读取输出')
     expect(toolLabel('todo_write')).toBe('更新任务')
