@@ -47,6 +47,16 @@ describe('usage spend', () => {
     // 2027-03-01 is a Monday at 10:00 (peak).
     expect(usageSpendYuan({ output: 1_000_000 }, beijing('2027-03-01T10:00:00'))).toBeCloseTo(8, 6)
   })
+
+  it('falls back to the fixed weekday/weekend rule for years without a holiday table', () => {
+    // 2028-03-01 is a Wednesday: 10:00 peak, 19:00 off-peak; Saturday is off-peak.
+    expect(getPeakStatus(beijing('2028-03-01T10:00:00')).tier).toBe('peak')
+    expect(getPeakStatus(beijing('2028-03-01T19:00:00')).tier).toBe('off_peak')
+    expect(getPeakStatus(beijing('2028-03-04T10:00:00')).tier).toBe('off_peak')
+    expect(usageSpendYuan({ output: 1_000_000 }, beijing('2028-03-01T10:00:00'))).toBeCloseTo(8, 6)
+    // No year is ever rejected as unknown again.
+    expect(getPeakStatus(beijing('2030-01-01T10:00:00')).tier).not.toBe('unknown')
+  })
 })
 
 describe('formatYuan', () => {

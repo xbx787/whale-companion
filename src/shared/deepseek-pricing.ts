@@ -7,9 +7,11 @@ export interface PeakStatus {
   holiday: boolean
 }
 
-// Public holidays from the State Council schedule, keyed by year.
-// Weekend make-up workdays remain off-peak because DeepSeek's pricing rule
-// says all weekends are off-peak.
+// 长期策略：默认按固定规则计费——周一至周五 09:00-12:00、14:00-18:00 为峰，
+// 其余时段和周末为谷；不依赖联网，也不按年份拒绝计费，任何年份都能算出费用。
+// HOLIDAYS_BY_YEAR 只是已公布年份的可选补充（来源：国务院办公厅公告）；未收录
+// 的年份（例如 2028 起）按固定规则估算，法定节假日白天按工作日峰价计算，不会
+// 再出现“本轮费用未统计”。新一年公告发布后可把区间加进表里，不加也不会失效。
 // 2026: https://www.gov.cn/zhengce/zhengceku/202511/content_7047091.htm
 // 2027: https://www.gov.cn/zhengce/content/202611/content_7085101.htm
 const HOLIDAYS_BY_YEAR: Record<number, ReadonlyArray<readonly [string, string]>> = {
@@ -51,8 +53,7 @@ function beijingParts(at: number): { date: string; day: number; hour: number; ye
 
 function tierAt(at: number): { tier: PriceTier; holiday: boolean } {
   const local = beijingParts(at)
-  // 未收录年份的法定节假日还没补表时，按普通工作日/周末规则计费，
-  // 不再因为年份不认识就显示“本轮费用未统计”。
+  // 没有节假日表的年份直接走固定的工作日/周末规则。
   const holidays = HOLIDAYS_BY_YEAR[local.year] ?? []
   const holiday = holidays.some(([start, end]) => local.date >= start && local.date <= end)
   if (holiday || local.day === 0 || local.day === 6) return { tier: 'off_peak', holiday }
