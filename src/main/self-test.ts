@@ -130,3 +130,25 @@ export function runSelfTest(input: SelfTestInput): SelfTestResult {
   writeFileSync(output, JSON.stringify(result, null, 2), 'utf8')
   return result
 }
+
+/** 启动自检结果发到对话里的一句话。 */
+export function selfTestSummary(result: SelfTestResult): string {
+  const failed = result.checks.filter((check) => !check.ok).map((check) => check.id)
+  return result.ok
+    ? `重启自检通过：${result.version}，${result.checks.map((check) => `${check.id} 通过`).join('、')}。`
+    : `重启自检失败：${result.version}，${failed.length ? failed.join('、') : '未知项'}。`
+}
+
+/**
+ * 同一次启动只发一条自检消息；上一次启动留下的同版本同结果消息不算数。
+ * 只按文案去重会让同版本再次重启时被旧消息吞掉，看起来像没跑自检。
+ */
+export function shouldAnnounceSelfTest(
+  result: SelfTestResult,
+  timeline: ReadonlyArray<{ kind: string; text: string; time?: string }>,
+  bootedAt: string
+): boolean {
+  const summary = selfTestSummary(result)
+  return !timeline.some((entry) =>
+    entry.kind === 'user' && entry.text.includes(summary) && (entry.time ?? '') >= bootedAt)
+}

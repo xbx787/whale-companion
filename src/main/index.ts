@@ -17,7 +17,7 @@ import { loadWindowsMcpConfig } from './mcp-config'
 import { setPersonaDirectory } from './persona'
 import { seedMemoryDocument } from './memory-document'
 import { BUBBLE_BOTTOM, computeStageBounds, STAGE_HEIGHT, STAGE_WIDTH, TRIANGLE_ROOM } from './stage-bounds'
-import { runSelfTest } from './self-test'
+import { runSelfTest, selfTestSummary, shouldAnnounceSelfTest } from './self-test'
 import { readFeatureFlags } from './feature-flags'
 import { resolveDataRoot } from './data-root'
 import { startInputActivity, stopInputActivity } from './input-activity'
@@ -3096,17 +3096,18 @@ if (ownsSingleInstance) void app.whenReady().then(async () => {
         markStartup('self-test')
         flushStartupTiming(dataRoot, app.getVersion())
         // 日常重启的自检结果要自己对自己发一条普通消息（不是系统提示），
-        // 让当前对话运行起来；同版本同结果已经在对话里就不再重复发。
+        // 让当前对话运行起来；同一次启动里已经发过就不再重复发。
+        // 注意不能按整段会话历史去重：同版本再次重启时旧消息会让这次自检被静默跳过。
         if (!process.argv.includes('--self-test')) {
-          const failed = result.checks.filter((check) => !check.ok).map((check) => check.id)
-          const summary = result.ok
-            ? `重启自检通过：${result.version}，${result.checks.map((check) => `${check.id} 通过`).join('、')}。`
-            : `重启自检失败：${result.version}，${failed.length ? failed.join('、') : '未知项'}。`
+          const summary = selfTestSummary(result)
           const controller = activeController()
           let alreadyShown = false
           try {
-            alreadyShown = controller.getSnapshot().timeline.some((entry) =>
-              entry.kind === 'user' && entry.text.includes(summary))
+            alreadyShown = !shouldAnnounceSelfTest(
+              result,
+              controller.getSnapshot().timeline,
+              new Date(selfTestStartedAt).toISOString()
+            )
           } catch {
             alreadyShown = false
           }

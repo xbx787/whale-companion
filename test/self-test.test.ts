@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { runSelfTest } from '../src/main/self-test'
+import { runSelfTest, selfTestSummary, shouldAnnounceSelfTest } from '../src/main/self-test'
 
 const roots: string[] = []
 
@@ -90,5 +90,37 @@ describe('runSelfTest', () => {
     expect(model?.ok).toBe(false)
     expect(model?.detail).toContain('future-model')
     expect(model?.detail).toContain('idle.motion3.json')
+  })
+})
+
+describe('shouldAnnounceSelfTest', () => {
+  const passed = {
+    version: '0.0.196',
+    at: '2027-01-01T17:01:09.000Z',
+    ok: true,
+    checks: [{ id: 'windows', ok: true }]
+  }
+
+  it('announces again after a new launch even when the same version already announced', () => {
+    const summary = selfTestSummary(passed)
+    const timeline = [
+      { kind: 'user', text: `[小鲸 → 小鲸]\n${summary}`, time: '2027-01-01T16:56:06.000Z' }
+    ]
+    expect(shouldAnnounceSelfTest(passed, timeline, '2027-01-01T17:01:03.000Z')).toBe(true)
+  })
+
+  it('skips a second announcement within the same launch', () => {
+    const summary = selfTestSummary(passed)
+    const timeline = [
+      { kind: 'user', text: `[小鲸 → 小鲸]\n${summary}`, time: '2027-01-01T17:01:09.100Z' }
+    ]
+    expect(shouldAnnounceSelfTest(passed, timeline, '2027-01-01T17:01:03.000Z')).toBe(false)
+  })
+
+  it('does not treat an unrelated message mentioning the summary as an announcement', () => {
+    const timeline = [
+      { kind: 'assistant', text: selfTestSummary(passed), time: '2027-01-01T17:01:10.000Z' }
+    ]
+    expect(shouldAnnounceSelfTest(passed, timeline, '2027-01-01T17:01:03.000Z')).toBe(true)
   })
 })
