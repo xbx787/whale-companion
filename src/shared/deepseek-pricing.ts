@@ -9,6 +9,8 @@ export interface PeakStatus {
 
 // 长期策略：默认按固定规则计费——周一至周五 09:00-12:00、14:00-18:00 为峰，
 // 其余时段和周末为谷；不依赖联网，也不按年份拒绝计费，任何年份都能算出费用。
+// 每年固定的公历节假日（元旦 1/1、劳动节 5/1、国庆 10/1-10/7）写进规则；
+// 农历节日（春节、清明、端午、中秋）和调休无法提前固定，按工作日/周末估算。
 // HOLIDAYS_BY_YEAR 只是已公布年份的可选补充（来源：国务院办公厅公告）；未收录
 // 的年份（例如 2028 起）按固定规则估算，法定节假日白天按工作日峰价计算，不会
 // 再出现“本轮费用未统计”。新一年公告发布后可把区间加进表里，不加也不会失效。
@@ -35,6 +37,13 @@ const HOLIDAYS_BY_YEAR: Record<number, ReadonlyArray<readonly [string, string]>>
   ]
 }
 
+// 每年固定公历节假日（MM-DD，含首尾），不随年份变化。
+const FIXED_HOLIDAYS: ReadonlyArray<readonly [string, string]> = [
+  ['01-01', '01-01'], // 元旦
+  ['05-01', '05-01'], // 劳动节
+  ['10-01', '10-07'] // 国庆节
+]
+
 const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000
 
 function beijingParts(at: number): { date: string; day: number; hour: number; year: number; dayStartUtc: number } {
@@ -55,7 +64,9 @@ function tierAt(at: number): { tier: PriceTier; holiday: boolean } {
   const local = beijingParts(at)
   // 没有节假日表的年份直接走固定的工作日/周末规则。
   const holidays = HOLIDAYS_BY_YEAR[local.year] ?? []
-  const holiday = holidays.some(([start, end]) => local.date >= start && local.date <= end)
+  const monthDay = local.date.slice(5)
+  const holiday = holidays.some(([start, end]) => local.date >= start && local.date <= end) ||
+    FIXED_HOLIDAYS.some(([start, end]) => monthDay >= start && monthDay <= end)
   if (holiday || local.day === 0 || local.day === 6) return { tier: 'off_peak', holiday }
   return { tier: local.hour >= 9 && local.hour < 12 || local.hour >= 14 && local.hour < 18 ? 'peak' : 'off_peak', holiday: false }
 }

@@ -57,6 +57,18 @@ describe('usage spend', () => {
     // No year is ever rejected as unknown again.
     expect(getPeakStatus(beijing('2030-01-01T10:00:00')).tier).not.toBe('unknown')
   })
+
+  it('recognizes fixed Gregorian holidays every year, while lunar holidays stay weekday-estimated', () => {
+    // 2028-05-01 is a Monday (Labor Day) and 2028-10-02 a Monday (National Day week).
+    expect(getPeakStatus(beijing('2028-05-01T10:00:00')).tier).toBe('off_peak')
+    expect(getPeakStatus(beijing('2028-10-02T10:00:00')).tier).toBe('off_peak')
+    // 2029-01-01 is a Monday (New Year's Day).
+    expect(getPeakStatus(beijing('2029-01-01T10:00:00')).tier).toBe('off_peak')
+    // 2028-02-08 is a Tuesday during Spring Festival: lunar date is not predictable, so it bills as a weekday.
+    expect(getPeakStatus(beijing('2028-02-08T10:00:00')).tier).toBe('peak')
+    // A weekday after the fixed National Day week is back to peak.
+    expect(getPeakStatus(beijing('2028-10-09T10:00:00')).tier).toBe('peak')
+  })
 })
 
 describe('formatYuan', () => {
