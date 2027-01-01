@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { NAV_RESTING, NAV_STEP, NAV_WINDOW_COMPACT, NAV_WINDOW_WIDE, navBoost, navCardOffset, navMarkClass, navMarks, navNextStart, navPreview, navRowAt, navTrackHeight, navWheelStep, navWindow, TimelineNav } from '../src/renderer/timeline-nav'
+import { NAV_RESTING, NAV_STEP, NAV_WINDOW_COMPACT, NAV_WINDOW_WIDE, navBoost, navCardOffset, navFullTime, navMarkClass, navMarks, navNextStart, navPreview, navRowAt, navTrackHeight, navWheelStep, navWindow, TimelineNav } from '../src/renderer/timeline-nav'
 import { groupTimeline } from '../src/renderer/timeline-groups'
 import type { TimelineEntry } from '../src/shared/contracts'
 
@@ -23,6 +23,7 @@ describe('navMarks', () => {
     // The text is the entry's own string, not a copy — the rail must not
     // double the memory the timeline already holds.
     expect(marks[0].text).toBe('问题')
+    expect(marks[0].time).toBe('2026-10-10T00:00:00.000Z')
   })
 
   it('never marks a steered mid-turn message — it lives inside its turn', () => {
@@ -34,6 +35,15 @@ describe('navMarks', () => {
     ])
     const marks = navMarks(groups)
     expect(marks.map((mark) => mark.text)).toEqual(['任务'])
+  })
+})
+
+describe('navFullTime', () => {
+  it('prints the full local date and time for the hover card', () => {
+    const iso = new Date(2027, 0, 2, 1, 5).toISOString()
+    expect(navFullTime(iso)).toBe('2027-01-02 01:05')
+    expect(navFullTime(undefined)).toBe('')
+    expect(navFullTime('not-a-date')).toBe('')
   })
 })
 

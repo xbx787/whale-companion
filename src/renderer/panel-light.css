@@ -283,8 +283,10 @@ body.panel-theme-light .panel-nav.is-expanded .panel-nav-mark.is-latest{ backgro
 body.panel-theme-light .panel-nav-mark.is-active{ background: #000c24; }
 body.panel-theme-light .panel-bubble.is-expanded .panel-nav{ --nav-base: 12px; }
 body.panel-theme-light .panel-nav-card{ position: absolute; z-index: 6; left: 28px; width: 206px; padding: 8px 10px 9px; border: 1px solid rgba(0, 22, 65, 0.3); border-radius: 12px; color: #000a20; background: rgba(189, 204, 239, 0.97); box-shadow: 0 10px 26px rgba(222, 230, 251, 0.45); transform: translateY(-50%); }
-body.panel-theme-light .panel-nav-role{ display: block; margin-bottom: 3px; color: #264070; font-size: var(--text-2xs); }
+body.panel-theme-light .panel-nav-meta{ display: flex; align-items: baseline; gap: 4px; margin-bottom: 3px; }
+body.panel-theme-light .panel-nav-role{ display: block; color: #264070; font-size: var(--text-2xs); }
 body.panel-theme-light .panel-nav-role.is-user{ color: #5a3b1d; }
+body.panel-theme-light .panel-nav-time{ color: rgba(40, 60, 95, 0.72); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; }
 body.panel-theme-light .panel-nav-text{ display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 0; color: #05112a; font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 /* 置顶：竖直图钉，未置顶压淡，已置顶满亮度。 */
 body.panel-theme-light .panel-pin{ display: inline-flex; opacity: .45; transition: opacity .15s ease; }
@@ -1579,7 +1581,6 @@ body.panel-theme-light .panel-phone-host-row{ display: flex; align-items: center
 body.panel-theme-light .panel-phone-host{ flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #223960; font-size: var(--text-2xs); }
 body.panel-theme-light .panel-phone-empty{ margin: 0; color: #304970; font-size: var(--text-2xs); }
 body.panel-theme-light .panel-phone-error{ margin: 0; color: #640000; font-size: var(--text-2xs); line-height: 1.5; }
-
 
 
 

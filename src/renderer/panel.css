@@ -293,8 +293,10 @@ body.panel-placement-right .panel-bubble::after { display: none; }
 .panel-nav-mark.is-active { background: #dbe7ff; }
 .panel-bubble.is-expanded .panel-nav { --nav-base: 12px; }
 .panel-nav-card { position: absolute; z-index: 6; left: 28px; width: 206px; padding: 8px 10px 9px; border: 1px solid rgba(190, 212, 255, .30); border-radius: 12px; color: #dfe9ff; background: rgba(16, 31, 66, .97); box-shadow: 0 10px 26px rgba(4, 12, 33, .45); transform: translateY(-50%); }
-.panel-nav-role { display: block; margin-bottom: 3px; color: #8fa9d9; font-size: var(--text-2xs); }
+.panel-nav-meta { display: flex; align-items: baseline; gap: 4px; margin-bottom: 3px; }
+.panel-nav-role { display: block; color: #8fa9d9; font-size: var(--text-2xs); }
 .panel-nav-role.is-user { color: #e2c3a5; }
+.panel-nav-time { color: rgba(160, 180, 215, .72); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; }
 .panel-nav-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 0; color: #d5e1fa; font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 /* 置顶：竖直图钉，未置顶压淡，已置顶满亮度。 */
 .panel-pin { display: inline-flex; opacity: .45; transition: opacity .15s ease; }
@@ -1596,7 +1598,6 @@ img.panel-markdown-image { display: inline-block; vertical-align: top; width: ca
 .panel-phone-host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #9fb6dd; font-size: var(--text-2xs); }
 .panel-phone-empty { margin: 0; color: #8fa8cf; font-size: var(--text-2xs); }
 .panel-phone-error { margin: 0; color: #ff9b9b; font-size: var(--text-2xs); line-height: 1.5; }
-
 
 
 

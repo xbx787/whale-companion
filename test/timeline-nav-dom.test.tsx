@@ -6,7 +6,12 @@ import { TimelineNav } from '../src/renderer/timeline-nav'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const marks = Array.from({ length: 40 }, (_, index) => ({ id: `m${index}`, role: 'user' as const, text: `第 ${index} 轮` }))
+const marks = Array.from({ length: 40 }, (_, index) => ({
+  id: `m${index}`,
+  role: 'user' as const,
+  text: `第 ${index} 轮`,
+  time: new Date(2027, 0, 2, 1, index % 60).toISOString()
+}))
 
 describe('the rail’s ordinal ticks', () => {
   let host: HTMLDivElement
@@ -84,5 +89,22 @@ describe('the rail’s ordinal ticks', () => {
     await act(async () => { nav.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) })
     // 展开窗口是 60 条：200 条对话不能全部塞进 DOM，否则内容一多就卡、行距错位。
     expect(host.querySelectorAll('.panel-nav-row')).toHaveLength(60)
+  })
+
+  it('shows the full time right after the role label in the hover card', async () => {
+    await act(async () => {
+      root.render(<TimelineNav marks={marks} onJump={() => {}} />)
+    })
+    const nav = host.querySelector<HTMLElement>('.panel-nav')!
+    await act(async () => { nav.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) })
+    const rows = host.querySelectorAll<HTMLElement>('.panel-nav-row')
+    await act(async () => {
+      rows[5].querySelector('.panel-nav-mark')!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    })
+    const meta = host.querySelector('.panel-nav-meta')!
+    expect(meta.querySelector('.panel-nav-role')!.textContent).toBe('你')
+    const time = meta.querySelector('time.panel-nav-time')!
+    expect(time.textContent).toBe('2027-01-02 01:05')
+    expect(time.getAttribute('datetime')).toBe(marks[5].time)
   })
 })

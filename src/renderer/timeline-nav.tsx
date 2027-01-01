@@ -5,6 +5,8 @@ export interface NavMark {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  /** 这条消息的时间，悬停卡片里完整显示。 */
+  time?: string;
 }
 
 /** One mark per turn — the user's own line, which is what opened it. The
@@ -14,12 +16,21 @@ export function navMarks(groups: readonly TimelineGroup[]): NavMark[] {
   const marks: NavMark[] = [];
   for (const group of groups) {
     if (group.kind === 'single') {
-      if (group.entry.kind === 'user') marks.push({ id: group.entry.id, role: 'user', text: group.entry.text });
+      if (group.entry.kind === 'user') marks.push({ id: group.entry.id, role: 'user', text: group.entry.text, time: group.entry.time });
       continue;
     }
-    marks.push({ id: group.user.id, role: 'user', text: group.user.text });
+    marks.push({ id: group.user.id, role: 'user', text: group.user.text, time: group.user.time });
   }
   return marks;
+}
+
+/** 悬停卡片里的完整时间：2027-01-02 01:01。 */
+export function navFullTime(iso: string | undefined): string {
+  if (!iso) return '';
+  const at = new Date(iso);
+  if (Number.isNaN(at.valueOf())) return '';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
 /** How many marks the rail shows at once — the wheel slides this window
@@ -224,7 +235,10 @@ export function TimelineNav({ marks, onJump, windowSize = NAV_WINDOW_WIDE, baseW
       role="tooltip"
       style={{ top: `clamp(40px, calc(50% + ${navCardOffset(visibleCount, active! - from)}px), calc(100% - 40px))` }}
     >
-      <span className={`panel-nav-role${activeMark.role === 'user' ? ' is-user' : ''}`}>{activeMark.role === 'user' ? '你' : '小鲸'}</span>
+      <div className="panel-nav-meta">
+        <span className={`panel-nav-role${activeMark.role === 'user' ? ' is-user' : ''}`}>{activeMark.role === 'user' ? '你' : '小鲸'}</span>
+        {navFullTime(activeMark.time) && <time className="panel-nav-time" dateTime={activeMark.time}>{navFullTime(activeMark.time)}</time>}
+      </div>
       <p className="panel-nav-text">{navPreview(activeMark.text) || '（图片消息）'}</p>
     </div>}
   </>;
