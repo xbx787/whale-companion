@@ -149,7 +149,7 @@ export function TurnStats({ entries, metrics, running, showMissingUsage = false 
       </span>}
     </span>}
     {toolCount > 0 && <span className="panel-turn-usage panel-turn-tools" tabIndex={0}>
-      使用了 {toolCount} 次工具
+      使用了{toolCount}次工具
       <span className="panel-turn-usage-tip panel-turn-tools-tip" role="tooltip">
         <span className="panel-turn-tools-count">
           {countGroups.map(([label, count]) => <span key={label}>{label} ×{count}</span>)}

@@ -18,7 +18,7 @@ describe('TurnStats', () => {
       tool('c', 'Read', '{"file_path":"D:\\\\projects\\\\panel.tsx"}'),
       tool('d', 'Edit', '{"file_path":"panel.tsx"}', 'error')
     ]} />)
-    expect(html).toContain('使用了 4 次工具')
+    expect(html).toContain('使用了4次工具')
     // One line of type counts, most used first, spaced — never glued with
     // punctuation, and files are not named. Every type carries its count,
     // even a single run ("×1").
@@ -31,7 +31,7 @@ describe('TurnStats', () => {
     expect(html).not.toContain('panel-turn-tools-errors')
     expect(html).not.toContain('panel-turn-tools-line')
     // The count sits after the token figure, as asked.
-    expect(html.indexOf('token')).toBeLessThan(html.indexOf('使用了 4 次工具'))
+    expect(html.indexOf('token')).toBeLessThan(html.indexOf('使用了4次工具'))
   })
 
   it('shows the running dot and token line before any output arrives', () => {
