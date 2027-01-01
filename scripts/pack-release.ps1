@@ -77,6 +77,78 @@ if (-not (Test-Path -LiteralPath $exe) -or -not (Test-Path -LiteralPath $icon)) 
   throw 'Packaged executable or icon is missing.'
 }
 
+# 提前读取 DSH 版本与 ACP 哈希：压缩后 resources/dsh 目录会被删除。
+$dshDir = Join-Path $unpacked 'resources\dsh'
+$dshPnpm = Join-Path $dshDir 'node_modules\.pnpm'
+$dshAcpDir = Get-ChildItem -LiteralPath $dshPnpm -Directory -ErrorAction Ignore |
+  Where-Object { $_.Name -like '@deepseek-ai+dsh-acp@*' } | Select-Object -First 1
+$dshPkg = Join-Path $dshDir 'node_modules\@deepseek-ai\dsh\package.json'
+$dshVersion = 'unknown'
+if (Test-Path -LiteralPath $dshPkg) {
+  try { $dshVersion = (Get-Content -Raw -LiteralPath $dshPkg | ConvertFrom-Json).version } catch { $dshVersion = 'unknown' }
+}
+$acpHash = 'missing'
+if ($dshAcpDir) {
+  $acpIndex = Join-Path $dshAcpDir.FullName 'node_modules\@deepseek-ai\dsh-acp\lib\index.js'
+  if (Test-Path -LiteralPath $acpIndex) {
+    $acpHash = (& node -e "const c=require('crypto'),f=require('fs');process.stdout.write(c.createHash('sha256').update(f.readFileSync(process.argv[1])).digest('hex').toUpperCase())" $acpIndex).Trim()
+  }
+}
+
+# DSH 运行时压成单个 dsh.7z：安装器不用逐个写一万多个小文件（安装慢的主因）。
+# 压缩时保留 junction 链接（-snl），随包记录链接清单，首次启动解压后重建。
+$dshSevenZip = @(
+  (Join-Path $projectRoot 'node_modules\7zip-bin\win\x64\7za.exe'),
+  (Join-Path $env:ProgramFiles '7-Zip\7z.exe'),
+  (Join-Path ${env:ProgramFiles(x86)} '7-Zip\7z.exe'),
+  'D:\Program Files\7-Zip\7z.exe',
+  'C:\Program Files\7-Zip\7z.exe'
+) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if (-not $dshSevenZip) { throw '7-Zip not found for DSH runtime archive.' }
+$sevenDir = Split-Path -Parent $dshSevenZip
+foreach ($name in '7z.exe', '7z.dll', 'License.txt') {
+  $srcFile = Join-Path $sevenDir $name
+  if (Test-Path -LiteralPath $srcFile) {
+    Copy-Item -LiteralPath $srcFile -Destination (Join-Path $unpacked "resources\$name") -Force
+  }
+}
+if (-not (Test-Path -LiteralPath (Join-Path $unpacked 'resources\7z.exe')) -or
+    -not (Test-Path -LiteralPath (Join-Path $unpacked 'resources\7z.dll'))) {
+  throw '7z.exe / 7z.dll missing for runtime extraction.'
+}
+$dshRootFull = [IO.Path]::GetFullPath($dshDir)
+$dshPrefix = $dshRootFull.TrimEnd('\') + '\'
+$linkList = @()
+foreach ($link in @(Get-ChildItem -LiteralPath $dshDir -Recurse -Force -Directory -Attributes ReparsePoint -ErrorAction SilentlyContinue)) {
+  $linkTarget = @($link.Target)[0]
+  if (-not $linkTarget) { continue }
+  if (-not [IO.Path]::IsPathRooted($linkTarget)) { $linkTarget = Join-Path $link.Parent.FullName $linkTarget }
+  $linkTarget = [IO.Path]::GetFullPath($linkTarget)
+  if (-not $linkTarget.StartsWith($dshPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "包内 DSH 链接指向外部：$($link.FullName) -> $linkTarget"
+  }
+  $linkList += [pscustomobject]@{
+    path = $link.FullName.Substring($dshPrefix.Length).Replace('\', '/')
+    target = $linkTarget.Substring($dshPrefix.Length).Replace('\', '/')
+  }
+}
+$linksFile = Join-Path $unpacked 'resources\dsh-links.json'
+$linksJson = if ($linkList.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject $linkList -Depth 3 }
+[IO.File]::WriteAllText($linksFile, $linksJson, (New-Object System.Text.UTF8Encoding $false))
+$dshArchive = Join-Path $unpacked 'resources\dsh.7z'
+if (Test-Path -LiteralPath $dshArchive) { Remove-Item -LiteralPath $dshArchive -Force }
+Push-Location $dshDir
+try {
+  & $dshSevenZip a -snl -t7z -mx=5 -mmt=on $dshArchive '*' -r | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'DSH runtime archive build failed.' }
+} finally {
+  Pop-Location
+}
+if (-not (Test-Path -LiteralPath $dshArchive)) { throw 'DSH runtime archive is missing.' }
+& cmd.exe /c rd /s /q "$dshDir"
+if (Test-Path -LiteralPath $dshDir) { throw 'Failed to remove expanded DSH runtime after archiving.' }
+Write-Output "DSH runtime archived: $([math]::Round((Get-Item -LiteralPath $dshArchive).Length/1MB,1))MB, links=$($linkList.Count)"
+
 # 用已验证的 win-unpacked 生成安装包：不重新打包，避免把修复前的链接带进去。
 # 安装器先输出到 .tmp：部分机器上 7za 直接写 release 目录会被拦（拒绝访问）。
 $nsisOut = Join-Path $projectRoot '.tmp\nsis-out'
@@ -114,22 +186,6 @@ if (-not $NoShortcutSwitch) {
 
 # 可复现构建信息：版本、DSH 版本、打补丁后的 ACP 桥哈希，写进发布目录。
 try {
-  $dshPnpm = Join-Path $unpacked 'resources\dsh\node_modules\.pnpm'
-  $dshAcpDir = Get-ChildItem -LiteralPath $dshPnpm -Directory -ErrorAction Ignore |
-    Where-Object { $_.Name -like '@deepseek-ai+dsh-acp@*' } | Select-Object -First 1
-  $dshPkg = Join-Path $unpacked 'resources\dsh\node_modules\@deepseek-ai\dsh\package.json'
-  $dshVersion = 'unknown'
-  if (Test-Path -LiteralPath $dshPkg) {
-    try { $dshVersion = (Get-Content -Raw -LiteralPath $dshPkg | ConvertFrom-Json).version } catch { $dshVersion = 'unknown' }
-  }
-  $acpHash = 'missing'
-  if ($dshAcpDir) {
-    $acpIndex = Join-Path $dshAcpDir.FullName 'node_modules\@deepseek-ai\dsh-acp\lib\index.js'
-    if (Test-Path -LiteralPath $acpIndex) {
-      # Get-FileHash 不在精简 PowerShell 模块里；用 node 算，和补丁脚本同一环境。
-      $acpHash = (& node -e "const c=require('crypto'),f=require('fs');process.stdout.write(c.createHash('sha256').update(f.readFileSync(process.argv[1])).digest('hex').toUpperCase())" $acpIndex).Trim()
-    }
-  }
   $buildInfo = [ordered]@{
     version = $version
     dshVersion = $dshVersion

@@ -70,6 +70,7 @@ import { voiceLog, voiceLogError } from './voice-log'
 import { NoteStore } from './note-store'
 import { createSnapshotScheduler } from './snapshot-scheduler'
 import { flushStartupTiming, markStartup, measureStartup, measureStartupSync } from './startup-timing'
+import { resolveDshRuntimeBin } from './dsh-runtime-archive'
 import { getDeepSeekBalanceKey, getEnabledDeepSeekKey } from './model-config'
 import { LibraryStore } from './library-store'
 import { searchMarket } from './marketplace'
@@ -1051,11 +1052,15 @@ function evolveHooksFor(conversationId: string): Omit<EvolveBridge, 'enabled'> {
 // Gray-switch the kernel through DESKTOP_PET_KERNEL=dsh. DSH is a vendored
 // pnpm runtime; npm's flat tree resolves the tool scheduler to the wrong copy,
 // which turns every tool call into TOOL_OUTCOME_UNKNOWN.
-const dshBin = (() => {
+let dshBin: string | null = (() => {
   const override = process.env.DESKTOP_PET_DSH_BIN?.trim()
+  if (override && existsSync(override)) return override
+  if (app.isPackaged) {
+    // 打包版：旧布局直接有 resources/dsh；否则由启动流程解压 resources/dsh.7z。
+    const direct = path.join(process.resourcesPath, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
+    return existsSync(direct) ? direct : null
+  }
   const candidates = [
-    override,
-    app.isPackaged ? path.join(process.resourcesPath, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js') : '',
     path.join(projectRoot, 'reference', 'dsh-runtime', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'),
     path.join(projectRoot, 'reference', 'dsh-poc-pnpm', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
   ].filter((value): value is string => Boolean(value))
@@ -2938,6 +2943,15 @@ app.on('second-instance', (_event, commandLine) => {
 
 if (ownsSingleInstance) void app.whenReady().then(async () => {
   markStartup('app-ready')
+  // 打包版 DSH 运行时是单个 dsh.7z：首次启动解压到数据目录并重建链接，
+  // 安装器因此不用逐个写一万多个小文件。窗口在解压完成后创建。
+  if (!dshBin && app.isPackaged) {
+    try {
+      dshBin = await measureStartup('dsh-runtime-extract', () => resolveDshRuntimeBin(process.resourcesPath, dataRoot, app.getVersion()))
+    } catch (error) {
+      console.error('[dsh] 解压 DSH 运行时失败:', error)
+    }
+  }
   // 休眠/锁屏唤醒后透明窗口可能不再合成：恢复人物、面板并补推快照。
   powerMonitor.on('resume', restoreAfterSuspend)
   powerMonitor.on('unlock-screen', restoreAfterSuspend)

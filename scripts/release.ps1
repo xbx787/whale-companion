@@ -90,11 +90,39 @@ try {
   $result.installer = $installer.FullName
   $result.installerBytes = $installer.Length
 
-  $bin = Get-ChildItem -Path (Join-Path $releaseDir 'win-unpacked\resources\dsh') -Filter 'bin.js' -Recurse -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -match '@deepseek-ai\+dsh@' -and $_.FullName -match '\\lib\\bin\.js$' } | Select-Object -First 1
-  if (-not $bin) { throw '找不到 DSH 的 lib/bin.js。' }
-  $result.dshVersion = (node $bin.FullName --version 2>&1 | Select-Object -First 1)
-  if (-not $result.dshVersion) { throw 'DSH 冒烟测试没有输出。' }
+  $dshDir = Join-Path $releaseDir 'win-unpacked\resources\dsh'
+  $smokeDir = ''
+  if (Test-Path -LiteralPath $dshDir) {
+    $bin = Get-ChildItem -Path $dshDir -Filter 'bin.js' -Recurse -ErrorAction SilentlyContinue |
+      Where-Object { $_.FullName -match '@deepseek-ai\+dsh@' -and $_.FullName -match '\\lib\\bin\.js$' } | Select-Object -First 1
+  } else {
+    $archive = Join-Path $releaseDir 'win-unpacked\resources\dsh.7z'
+    $seven = Join-Path $releaseDir 'win-unpacked\resources\7z.exe'
+    $links = Join-Path $releaseDir 'win-unpacked\resources\dsh-links.json'
+    if (-not (Test-Path -LiteralPath $archive) -or -not (Test-Path -LiteralPath $seven)) {
+      throw '找不到 DSH 运行时（dsh 目录与 dsh.7z 都不存在）。'
+    }
+    $smokeDir = Join-Path $projectRoot ".tmp\dsh-smoke-$Version"
+    Remove-Item -LiteralPath $smokeDir -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+    & $seven x $archive "-o$smokeDir" -y -bd | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'DSH 冒烟解压失败。' }
+    if (Test-Path -LiteralPath $links) {
+      & node (Join-Path $projectRoot 'scripts\dsh-relink.cjs') $smokeDir $links | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw 'DSH 冒烟重建链接失败。' }
+    }
+    $bin = Get-ChildItem -Path $smokeDir -Filter 'bin.js' -Recurse -ErrorAction SilentlyContinue |
+      Where-Object { $_.FullName -match '@deepseek-ai\+dsh@' -and $_.FullName -match '\\lib\\bin\.js$' } | Select-Object -First 1
+  }
+  try {
+    if (-not $bin) { throw '找不到 DSH 的 lib/bin.js。' }
+    $result.dshVersion = (node $bin.FullName --version 2>&1 | Select-Object -First 1)
+    if (-not $result.dshVersion) { throw 'DSH 冒烟测试没有输出。' }
+  } finally {
+    if ($smokeDir -and (Test-Path -LiteralPath $smokeDir)) {
+      Remove-Item -LiteralPath $smokeDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  }
 
   $result.step = 'done'
   $result.ok = $true
