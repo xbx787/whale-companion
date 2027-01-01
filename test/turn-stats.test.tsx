@@ -54,7 +54,7 @@ describe('TurnStats', () => {
       usage: { total: 1234, input: 1000, output: 200 }
     }} />)
     // 200 generated tokens over 8 s of wall clock.
-    expect(html).toContain('1.2K token（25 token/s）')
+    expect(html).toContain('总 1.2K token · 输出 200 token · 25 token/s')
   })
 
   it('divides output by generation time, not by the whole turn', () => {

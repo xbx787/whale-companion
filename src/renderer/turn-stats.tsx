@@ -127,7 +127,13 @@ export function TurnStats({ entries, metrics, running, showMissingUsage = false 
     {hasReply && <span className={`panel-turn-stats-dot${running ? ' is-running' : ' is-done'}`} aria-hidden="true" />}
     {elapsedLabel && <span>用时 {elapsedLabel}</span>}
     {(usage || missingUsage || running) && <span className="panel-turn-usage" tabIndex={0} title={hasTip ? undefined : estimating ? '生成中按已流出的文字估算，消息完成后校准' : missingUsage ? '旧会话可能没有保存本轮用量' : '本轮主模型消耗；不含子代理和辅助调用'}>
-      {effectiveUsage ? `${compactTokens(effectiveUsage.total)} token${rateLabel ? `（${rateLabel}）` : ''}` : estimating ? `≈${compactTokens(estimatedOutput)} token` : missingUsage ? '用量未记录' : '正在统计 token…'}
+      {effectiveUsage
+        ? <>
+            总 {compactTokens(effectiveUsage.total)} token
+            {(effectiveUsage.output ?? 0) > 0 && <> · 输出 {compactTokens(effectiveUsage.output ?? 0)} token</>}
+            {rateLabel && <> · {rateLabel}</>}
+          </>
+        : estimating ? `≈${compactTokens(estimatedOutput)} token` : missingUsage ? '用量未记录' : '正在统计 token…'}
       {hasTip && <span className="panel-turn-usage-tip" role="tooltip">
         {formulaRows.length > 0 && <span className="panel-turn-formula">
           {formulaRows.map((row) => (
@@ -145,6 +151,7 @@ export function TurnStats({ entries, metrics, running, showMissingUsage = false 
           {spendTotal.amount !== null && <span className="panel-turn-usage-total-amount">{spendTotal.amount}</span>}
         </span>}
         {hitRate !== null && <span className="panel-turn-hit-rate"><span>缓存命中率</span><span className="panel-turn-hit-rate-value">{hitRate}%</span></span>}
+        <span className="panel-turn-usage-note">总 token 含输入与输出；速度按输出 token 计算</span>
         <span className="panel-turn-usage-note">不含子代理和辅助调用</span>
       </span>}
     </span>}
