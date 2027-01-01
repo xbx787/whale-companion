@@ -209,4 +209,56 @@ if (Test-Path -LiteralPath $dshRoot) {
   }
 }
 
+# 独立卸载旧版工具：随 release 目录分发，删除旧版程序、缓存、快捷方式与注册表，
+# 保留个人文档（记忆、人格、会话、附件、头像、设置）。
+try {
+  $csc = @(
+    (Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'),
+    (Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe')
+  ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+  $uninstallCs = Join-Path $projectRoot 'scripts\uninstall-old-version.cs'
+  $uninstallExe = Join-Path $releaseDir '卸载旧版小鲸.exe'
+  if ($csc -and (Test-Path -LiteralPath $uninstallCs)) {
+    & $csc /nologo /target:winexe /codepage:65001 "/out:$uninstallExe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.dll $uninstallCs | Out-Null
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $uninstallExe)) { throw '卸载工具编译失败。' }
+    Write-Output "Uninstall helper ready: $uninstallExe"
+  } else {
+    Write-Warning '未找到 csc.exe 或卸载工具源码，未生成 卸载旧版小鲸.exe。'
+  }
+  $uninstallNote = Join-Path $releaseDir '卸载旧版小鲸说明.txt'
+  $note = @'
+卸载旧版小鲸（重新安装新版前使用）
+
+什么时候用：
+- 只是正常升级：不用卸载，退出小鲸后直接运行新版安装包覆盖安装即可，数据会保留。
+- 安装失败、想彻底重装、换安装位置或清理旧版残留：用本目录的「卸载旧版小鲸.exe」。
+
+怎么用：
+1. 先在托盘退出正在运行的小鲸，保存好正在编辑的内容。
+2. 双击「卸载旧版小鲸.exe」，确认提示后等待完成。
+3. 如果是便携版（绿色版），自动探测可能找不到解压目录：在弹窗里选择旧版程序目录，或用命令行：
+   卸载旧版小鲸.exe --install-dir "D:\旧版小鲸目录"
+4. 完成后运行新版安装包（或解压新版 portable.7z），个人文档会自动沿用。
+
+会删除：
+- 旧版安装目录（程序文件、旧版 resources、旧版 dsh 运行时）；
+- 数据目录里的缓存、运行时解压目录（dsh-runtime）、下载的安装包（updates）、自检记录、临时文件、日志、cua-helper、模型缓存等；
+- 桌面和开始菜单里的小鲸快捷方式；
+- 注册表里的 AppUserModelId 和卸载项。
+
+会保留（都在 %APPDATA%\小鲸\data）：
+- memory（长期记忆、事实）、persona（自定义人格）、conversations（会话记录）、attachments（附件）、avatars（头像）、libraries（库）、inbox、scheduled、archive、claude、growth、evolve；
+- dsh-home 里的用户配置、技能、会话与记忆（只清理其中的 cua-helper、cache、logs 缓存）；
+- library.json、workspace.json、update.json 等设置文件，以及数据目录根下的 .md/.txt 文档。
+
+注意：
+- 旧版数据如果还在安装目录 data 里，工具会先把个人文档合并到 %APPDATA%\小鲸\data，再删除安装目录。
+- 升级安装器留下的 %APPDATA%\WhaleCompanionDataBackup 备份目录不会被删除，确认新版正常后可自行删除。
+- 命令行支持 --dry-run 只打印计划不删除，--report <文件> 输出日志。
+'@
+  [IO.File]::WriteAllText($uninstallNote, $note, (New-Object System.Text.UTF8Encoding $false))
+} catch {
+  Write-Warning "卸载工具生成失败：$($_.Exception.Message)"
+}
+
 Write-Output "Release ready: $releaseDir"
