@@ -357,6 +357,74 @@ if (!source.includes('if (block.type === "text") continue;')) {
   } else {
     changes.push('agent-loop 流事件带 agent: 已存在')
   }
+  // ---- 插话在模型流式生成时立刻生效：中止当前 step 的流，下一步直接带上插话 ----
+  {
+    const fieldAnchor = 'this.runtimeContext = new RuntimeContextProjection(this.ctx, session);'
+    const steerAnchor = '\tsteer(input) {\n\t\tthis.send(input, "next-step", true);\n\t}'
+    const buildAnchor = '\t\t\tconst request = this.buildRequest(config, preparedCall, assembly.tools, {\n\t\t\t\tturn,\n\t\t\t\tstep\n\t\t\t}, startsRequestSeries, signal);'
+    const streamAnchor = '\t\t\tlet started = false;\n\t\t\ttry {\n\t\t\t\tconst stream = preparedCall?.stream(request) ?? this.loopCtx.llm.stream(request);\n\t\t\t\tsignal.throwIfAborted();\n\t\t\t\tlive.start();\n\t\t\t\tstarted = true;\n\t\t\t\tfor await (const chunk of stream) {\n\t\t\t\t\tsignal.throwIfAborted();\n\t\t\t\t\tlive.push(chunk);\n\t\t\t\t}\n\t\t\t\tsignal.throwIfAborted();\n\t\t\t} catch (error) {\n\t\t\t\tif (!started) throw error;\n\t\t\t\ttry {\n\t\t\t\t\tif (signal.aborted) {'
+    const throwAnchor = '\t\t\t\t} catch (settlementError) {\n\t\t\t\t\tthrow new AggregateError([error, settlementError], "Assistant stream failed and its durable settlement was rejected", { cause: error });\n\t\t\t\t}\n\t\t\t\tthrow error;\n\t\t\t}'
+    if (loopSource.includes('this.steerAbort')) {
+      changes.push('agent-loop 插话立即生效: 已存在')
+    } else {
+      for (const [label, anchor] of [['字段', fieldAnchor], ['steer', steerAnchor], ['buildRequest', buildAnchor], ['流式', streamAnchor], ['throw', throwAnchor]]) {
+        if (!loopSource.includes(anchor)) {
+          console.error(`补丁锚点不存在（agent-loop ${label}），DSH 0.3.0 的结构可能变了。`)
+          process.exit(1)
+        }
+      }
+      loopSource = loopSource.replace(fieldAnchor, fieldAnchor + '\n\t\tthis.steerAbort = void 0;')
+      loopSource = loopSource.replace(steerAnchor, [
+        '\tsteer(input) {',
+        '\t\tthis.send(input, "next-step", true);',
+        '\t\t// 模型正在流式生成时立刻收掉这一段，下一步直接带着插话重开；',
+        '\t\t// 工具执行中 steerAbort 已清，不打断工具，等这一步结束再消费插话。',
+        '\t\tif (this.phase.kind === "running" && this.steerAbort !== void 0 && !this.phase.abort.signal.aborted) this.steerAbort.abort();',
+        '\t}'
+      ].join('\n'))
+      loopSource = loopSource.replace(buildAnchor, [
+        '\t\t\tconst stepAbort = new AbortController();',
+        '\t\t\tthis.steerAbort = stepAbort;',
+        '\t\t\tconst stepSignal = AbortSignal.any([signal, stepAbort.signal]);',
+        '\t\t\tconst request = this.buildRequest(config, preparedCall, assembly.tools, {',
+        '\t\t\t\tturn,',
+        '\t\t\t\tstep',
+        '\t\t\t}, startsRequestSeries, stepSignal);'
+      ].join('\n'))
+      loopSource = loopSource.replace(streamAnchor, [
+        '\t\t\tlet started = false;',
+        '\t\t\ttry {',
+        '\t\t\t\tconst stream = preparedCall?.stream(request) ?? this.loopCtx.llm.stream(request);',
+        '\t\t\t\tstepSignal.throwIfAborted();',
+        '\t\t\t\tlive.start();',
+        '\t\t\t\tstarted = true;',
+        '\t\t\t\tfor await (const chunk of stream) {',
+        '\t\t\t\t\tstepSignal.throwIfAborted();',
+        '\t\t\t\t\tlive.push(chunk);',
+        '\t\t\t\t}',
+        '\t\t\t\tstepSignal.throwIfAborted();',
+        '\t\t\t\tif (this.steerAbort === stepAbort) this.steerAbort = void 0;',
+        '\t\t\t} catch (error) {',
+        '\t\t\t\tif (this.steerAbort === stepAbort) this.steerAbort = void 0;',
+        '\t\t\t\tif (!started) {',
+        '\t\t\t\t\tif (stepAbort.signal.aborted && !signal.aborted) return;',
+        '\t\t\t\t\tthrow error;',
+        '\t\t\t\t}',
+        '\t\t\t\ttry {',
+        '\t\t\t\t\tif (stepSignal.aborted) {'
+      ].join('\n'))
+      loopSource = loopSource.replace(throwAnchor, [
+        '\t\t\t\t} catch (settlementError) {',
+        '\t\t\t\t\tthrow new AggregateError([error, settlementError], "Assistant stream failed and its durable settlement was rejected", { cause: error });',
+        '\t\t\t\t}',
+        '\t\t\t\tif (stepAbort.signal.aborted && !signal.aborted) return;',
+        '\t\t\t\tthrow error;',
+        '\t\t\t}'
+      ].join('\n'))
+      fs.writeFileSync(loopFile, loopSource, 'utf8')
+      changes.push('agent-loop 插话立即生效: 已应用')
+    }
+  }
 }
 
 // ---- 编辑守卫放宽：没读过也能改（编辑时仍会读当前内容） ----
