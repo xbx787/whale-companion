@@ -1583,7 +1583,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
 
   async function createConversation() {
     if (recentSessions.length >= UNARCHIVED_LIMIT) {
-      setLibraryError(`未归档最多 ${UNARCHIVED_LIMIT} 个会话，先归档一个再新建。`);
+      setLibraryError(`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个，先归档一个再新建。`);
       return;
     }
     const currentId = activeConversationIdRef.current;
@@ -1667,7 +1667,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
 
   async function selectConversation(item: ConversationSummary) {
     if (item.archivedAt !== null && recentSessions.length >= UNARCHIVED_LIMIT) {
-      setLibraryError(`未归档最多 ${UNARCHIVED_LIMIT} 个会话，先归档一个再恢复。`);
+      setLibraryError(`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个，先归档一个再恢复。`);
       return;
     }
     const hidden = library?.settings.hiddenTabIds ?? [];
@@ -2294,7 +2294,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
               and the row never blinks out under the pointer. */}
           <nav className={`panel-quick-tabs${tabDragOrder ? ' is-dragging' : ''}`} ref={quickTabsRef} aria-label={expanded ? '顶部会话标签' : '顶部会话数字快捷切换'}>
             {quickTabs.map((item, index) => <button key={item.id} type="button" data-tab-id={item.id} className={`panel-quick-tab${item.id === library?.activeConversationId ? ' is-current' : ''}${closingTabId === item.id ? ' is-closing' : ''}${tabDragOrder && tabDragRef.current?.id === item.id ? ' is-dragging' : ''}`} aria-label={`${index + 1}：${item.title}，${taskLabels[conversationStatus(item)]}`} aria-current={item.id === library?.activeConversationId ? 'page' : undefined} title={`${item.title}，${taskLabels[conversationStatus(item)]}`} aria-disabled={libraryBusy || item.id === library?.activeConversationId} onContextMenu={(event) => showTabMenu(event, item)} onPointerDown={(event) => beginTabDrag(event, item)} onClick={() => { if (tabClickSuppressRef.current) { tabClickSuppressRef.current = false; return; } if (!libraryBusy && item.id !== library?.activeConversationId) void selectConversation(item); }}><i className={`panel-task-dot panel-task-dot-${conversationStatus(item)}`} aria-hidden="true" /><span className="panel-quick-tab-label">{expanded && !tabCompact ? item.title : index + 1}</span>{expanded && <span role="button" tabIndex={-1} className="panel-quick-tab-close" aria-label={`关闭标签：${item.title}`} title="关闭标签，会话保留在未归档" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); void closeQuickTab(item); }}>×</span>}</button>)}
-            {showNewTabButton(quickTabs.length, tabLimit) && <button type="button" className="panel-quick-tab panel-quick-tab-new" aria-label="新建会话" title={recentSessions.length >= UNARCHIVED_LIMIT ? `未归档最多 ${UNARCHIVED_LIMIT} 个会话，先归档一个再新建` : '新建会话'} disabled={libraryBusy || recentSessions.length >= UNARCHIVED_LIMIT} onClick={() => { if (!libraryBusy && recentSessions.length < UNARCHIVED_LIMIT) void createConversation(); }}><PlusIcon /></button>}
+            {showNewTabButton(quickTabs.length, tabLimit) && <button type="button" className="panel-quick-tab panel-quick-tab-new" aria-label="新建会话" title={recentSessions.length >= UNARCHIVED_LIMIT ? `同时打开的对话最多 ${UNARCHIVED_LIMIT} 个，先归档一个再新建` : '新建会话'} disabled={libraryBusy || recentSessions.length >= UNARCHIVED_LIMIT} onClick={() => { if (!libraryBusy && recentSessions.length < UNARCHIVED_LIMIT) void createConversation(); }}><PlusIcon /></button>}
           </nav>
         </header>}
         {!compactEmpty && updateNotice && <div className="panel-update-banner" role="status">
@@ -2307,7 +2307,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
         {rightRail !== 'closed' && <RightRail railTab={railTab} snapshot={snapshot} preview={preview} bottom={drawerBottom ?? 0} onClose={() => setRightRail('closed')} />}
         <div className="panel-chat-body">
         {(libraryOpen || drawerExit.closing) && drawerBottom !== null && <aside className={`panel-library-drawer${libraryOpen ? '' : ' is-closing'}`} style={{ bottom: drawerBottom ?? 0 }} aria-label="会话列表" onAnimationEnd={drawerExit.endClose}>
-          <LibraryHeader tab={libraryTab} busy={libraryBusy} multiSelect={multiSelect} atLimit={recentSessions.length >= UNARCHIVED_LIMIT} limitHint={`未归档最多 ${UNARCHIVED_LIMIT} 个会话，先归档一个再新建`} onBack={() => setLibraryOpen(false)} onToggleMulti={() => { if (multiSelect) { setMultiSelect(false); clearSelection(); } else { setMultiSelect(true); setDeleteId(null); setRenameId(null); } }} onImport={() => { void run(async (bridge) => { await bridge.importConversation?.(); }); }} onNew={() => { void createConversation(); }} />
+          <LibraryHeader tab={libraryTab} busy={libraryBusy} multiSelect={multiSelect} atLimit={recentSessions.length >= UNARCHIVED_LIMIT} limitHint={`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个，先归档一个再新建`} onBack={() => setLibraryOpen(false)} onToggleMulti={() => { if (multiSelect) { setMultiSelect(false); clearSelection(); } else { setMultiSelect(true); setDeleteId(null); setRenameId(null); } }} onImport={() => { void run(async (bridge) => { await bridge.importConversation?.(); }); }} onNew={() => { void createConversation(); }} />
           {libraryTab === 'sessions' && <>
           <div className="panel-library-tabs" role="tablist" aria-label="会话状态">
             <button type="button" role="tab" aria-selected={!libraryArchived} onClick={() => { setLibraryArchived(false); clearSelection(); }}>未归档</button>
@@ -2541,5 +2541,4 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
     </section>
   );
 }
-
 

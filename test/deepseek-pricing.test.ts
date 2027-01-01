@@ -17,9 +17,17 @@ describe('DeepSeek peak and off-peak time', () => {
     expect(getPeakStatus(beijing('2026-10-08T18:00:00')).tier).toBe('off_peak')
   })
 
-  it('finds the next real transition across holidays and avoids unverified years', () => {
+  it('finds the next real transition across holidays and keeps pricing after 2026', () => {
     expect(getPeakStatus(beijing('2026-10-07T15:00:00')).nextChangeAt).toBe(beijing('2026-10-08T09:00:00'))
-    expect(getPeakStatus(beijing('2027-01-04T10:00:00')).tier).toBe('unknown')
+    // 2027-01-04 is a Monday, no longer rejected as an unknown year.
+    expect(getPeakStatus(beijing('2027-01-04T10:00:00')).tier).toBe('peak')
+    expect(getPeakStatus(beijing('2027-01-01T10:00:00')).tier).toBe('off_peak')
+    expect(getPeakStatus(beijing('2027-02-08T10:00:00')).tier).toBe('off_peak')
+    expect(getPeakStatus(beijing('2027-05-04T10:00:00')).tier).toBe('off_peak')
+    expect(getPeakStatus(beijing('2027-06-09T10:00:00')).tier).toBe('off_peak')
+    expect(getPeakStatus(beijing('2027-09-15T10:00:00')).tier).toBe('off_peak')
+    expect(getPeakStatus(beijing('2027-10-04T10:00:00')).tier).toBe('off_peak')
+    expect(getPeakStatus(beijing('2027-03-01T10:00:00')).tier).toBe('peak')
   })
 })
 
@@ -33,10 +41,11 @@ describe('usage spend', () => {
     expect(usageSpendYuan(tokens, off)).toBeCloseTo(0.02 + 1 + 4, 6)
   })
 
-  it('bills cache writes as misses and refuses unknown years', () => {
+  it('bills cache writes as misses and keeps billing in 2027', () => {
     const off = beijing('2026-10-08T19:00:00')
     expect(usageSpendYuan({ cacheCreate: 1_000_000 }, off)).toBeCloseTo(1, 6)
-    expect(usageSpendYuan({ output: 1_000_000 }, beijing('2027-03-01T10:00:00'))).toBeNull()
+    // 2027-03-01 is a Monday at 10:00 (peak).
+    expect(usageSpendYuan({ output: 1_000_000 }, beijing('2027-03-01T10:00:00'))).toBeCloseTo(8, 6)
   })
 })
 

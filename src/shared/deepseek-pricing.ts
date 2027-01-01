@@ -7,18 +7,31 @@ export interface PeakStatus {
   holiday: boolean
 }
 
-// 2026 public holidays from the State Council schedule. Weekend make-up workdays
-// remain off-peak because DeepSeek's pricing rule says all weekends are off-peak.
-// https://www.gov.cn/zhengce/zhengceku/202511/content_7047091.htm
-const HOLIDAYS_2026 = [
-  ['2026-01-01', '2026-01-03'],
-  ['2026-02-15', '2026-02-23'],
-  ['2026-04-04', '2026-04-06'],
-  ['2026-05-01', '2026-05-05'],
-  ['2026-06-19', '2026-06-21'],
-  ['2026-09-25', '2026-09-27'],
-  ['2026-10-01', '2026-10-07']
-] as const
+// Public holidays from the State Council schedule, keyed by year.
+// Weekend make-up workdays remain off-peak because DeepSeek's pricing rule
+// says all weekends are off-peak.
+// 2026: https://www.gov.cn/zhengce/zhengceku/202511/content_7047091.htm
+// 2027: https://www.gov.cn/zhengce/content/202611/content_7085101.htm
+const HOLIDAYS_BY_YEAR: Record<number, ReadonlyArray<readonly [string, string]>> = {
+  2026: [
+    ['2026-01-01', '2026-01-03'],
+    ['2026-02-15', '2026-02-23'],
+    ['2026-04-04', '2026-04-06'],
+    ['2026-05-01', '2026-05-05'],
+    ['2026-06-19', '2026-06-21'],
+    ['2026-09-25', '2026-09-27'],
+    ['2026-10-01', '2026-10-07']
+  ],
+  2027: [
+    ['2027-01-01', '2027-01-03'],
+    ['2027-02-05', '2027-02-13'],
+    ['2027-04-03', '2027-04-05'],
+    ['2027-05-01', '2027-05-05'],
+    ['2027-06-09', '2027-06-09'],
+    ['2027-09-15', '2027-09-15'],
+    ['2027-10-01', '2027-10-07']
+  ]
+}
 
 const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000
 
@@ -38,8 +51,10 @@ function beijingParts(at: number): { date: string; day: number; hour: number; ye
 
 function tierAt(at: number): { tier: PriceTier; holiday: boolean } {
   const local = beijingParts(at)
-  if (local.year !== 2026) return { tier: 'unknown', holiday: false }
-  const holiday = HOLIDAYS_2026.some(([start, end]) => local.date >= start && local.date <= end)
+  // 未收录年份的法定节假日还没补表时，按普通工作日/周末规则计费，
+  // 不再因为年份不认识就显示“本轮费用未统计”。
+  const holidays = HOLIDAYS_BY_YEAR[local.year] ?? []
+  const holiday = holidays.some(([start, end]) => local.date >= start && local.date <= end)
   if (holiday || local.day === 0 || local.day === 6) return { tier: 'off_peak', holiday }
   return { tier: local.hour >= 9 && local.hour < 12 || local.hour >= 14 && local.hour < 18 ? 'peak' : 'off_peak', holiday: false }
 }

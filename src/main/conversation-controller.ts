@@ -1127,7 +1127,7 @@ export class ConversationController {
     return this.serialize(async () => {
       const activeCount = this.library?.conversations.filter((item) => !item.archivedAt).length ?? 0
       if (activeCount >= UNARCHIVED_LIMIT) {
-        throw new Error(`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个。先在会话库归档一个不用的，再回来新建。`)
+        throw new Error(`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个，先归档一个再新建。`)
       }
       const mode = this.displayedRuntime()?.getSnapshot().mode
         ?? this.library?.conversations.find((item) => item.id === this.activeId)?.mode
@@ -1157,7 +1157,7 @@ export class ConversationController {
     return this.serialize(async () => {
       const activeCount = this.library?.conversations.filter((item) => !item.archivedAt).length ?? 0
       if (activeCount >= UNARCHIVED_LIMIT) {
-        throw new Error(`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个。先在会话库归档一个不用的，再回来新建。`)
+        throw new Error(`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个，先归档一个再新建。`)
       }
       const created = await this.store.createConversation(`${source.title}（续）`, source.mode)
       await this.store.updateConversation(created.id, {
@@ -1215,7 +1215,7 @@ export class ConversationController {
     return this.serialize(async () => {
       const activeCount = this.library?.conversations.filter((item) => !item.archivedAt).length ?? 0
       if (activeCount >= UNARCHIVED_LIMIT) {
-        throw new Error(`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个。先归档一个不用的，再回来恢复。`)
+        throw new Error(`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个，先归档一个再恢复。`)
       }
       await this.store.restoreConversation(id)
       await this.setDisplayed(id)
