@@ -1368,11 +1368,12 @@ body.panel-theme-light .panel-send-spinner{ width: 13px; height: 13px; border: 2
 @keyframes panel-drawer-in { from { transform: translateX(-100%); } }
 @keyframes panel-drawer-in-right { from { transform: translateX(100%); } }
 @keyframes panel-drawer-out { to { transform: translateX(-103%); } }
+@keyframes panel-drawer-out-right { to { transform: translateX(103%); } }
 @keyframes composer-dismiss { to { opacity: 0; transform: translateY(5px); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes voice-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.85); } }
 @media (prefers-reduced-motion: reduce) {
-body.panel-theme-light .panel-bubble:not([hidden]), body.panel-theme-light .panel-library-drawer, body.panel-theme-light .panel-library-drawer.is-closing, body.panel-theme-light .panel-composer, body.panel-theme-light .panel-composer.is-closing, body.panel-theme-light .panel-send-spinner, body.panel-theme-light .panel-scroll-bottom, body.panel-theme-light .panel-scroll-ring, body.panel-theme-light .panel-thought-state.is-running, body.panel-theme-light .panel-turn-stats-dot.is-running, body.panel-theme-light .panel-working-dots i, body.panel-theme-light .panel-cluster-state.is-running, body.panel-theme-light .panel-attachment-preview, body.panel-theme-light .panel-status > i, body.panel-theme-light .panel-quick-tab, body.panel-theme-light .panel-quick-tab.is-closing{ animation: none; }
+body.panel-theme-light .panel-bubble:not([hidden]), body.panel-theme-light .panel-library-drawer, body.panel-theme-light .panel-library-drawer.is-closing, body.panel-theme-light .panel-right-rail, body.panel-theme-light .panel-right-rail.is-closing, body.panel-theme-light .panel-composer, body.panel-theme-light .panel-composer.is-closing, body.panel-theme-light .panel-send-spinner, body.panel-theme-light .panel-scroll-bottom, body.panel-theme-light .panel-scroll-ring, body.panel-theme-light .panel-thought-state.is-running, body.panel-theme-light .panel-turn-stats-dot.is-running, body.panel-theme-light .panel-working-dots i, body.panel-theme-light .panel-cluster-state.is-running, body.panel-theme-light .panel-attachment-preview, body.panel-theme-light .panel-status > i, body.panel-theme-light .panel-quick-tab, body.panel-theme-light .panel-quick-tab.is-closing{ animation: none; }
 body.panel-theme-light .panel-bubble, body.panel-theme-light .panel-model-menu, body.panel-theme-light .panel-context-tooltip, body.panel-theme-light .panel-cluster-chevron, body.panel-theme-light .panel-tasks-chevron, body.panel-theme-light .panel-mode-switch, body.panel-theme-light .panel-mode-switch::after{ transition: none; }
 body.panel-theme-light .panel-compose-trigger:hover{ transform: none; }
 body.panel-theme-light .panel-live-label{ animation: none; text-shadow: none; background-image: none; -webkit-text-fill-color: var(--panel-live-base); }
@@ -1494,6 +1495,7 @@ body.panel-theme-light .panel-goal-banner.is-unverified{ border-color: rgba(0, 4
 /* 右侧弹窗与左侧会话库同一套抽屉语言：贴边、同宽、同背景、反向滑入。 */
 /* 右侧弹窗与左侧会话库同一套抽屉语言；从顶栏下方开始，不挡顶栏按钮。 */
 body.panel-theme-light .panel-right-rail{ position: absolute; z-index: 7; top: 46px; right: 0; bottom: 0; display: flex; flex-direction: column; width: min(calc(50% - 4px), 360px); min-width: 180px; overflow: hidden; border-left: 1px solid rgba(0, 22, 65, 0.26); border-radius: 14px 0 0 14px; background: linear-gradient(155deg, rgba(128, 155, 214, 0.99), rgba(172, 192, 235, 0.99)); box-shadow: -12px 0 30px rgba(222, 230, 251, 0.42); animation: panel-drawer-in-right .21s cubic-bezier(.22, .75, .25, 1) both; }
+body.panel-theme-light .panel-right-rail.is-closing{ pointer-events: none; animation: panel-drawer-out-right .19s cubic-bezier(.55, 0, .85, .4) both; }
 body.panel-theme-light .panel-right-rail-head{ display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex: none; height: 43px; padding: 7px 11px 4px; color: #00050f; }
 body.panel-theme-light .panel-right-rail-head h2{ margin: 0; font-size: var(--text-md); font-weight: 600; }
 body.panel-theme-light .panel-rail-step{ margin-left: 5px; color: #304770; font-size: var(--text-2xs); font-weight: 400; }

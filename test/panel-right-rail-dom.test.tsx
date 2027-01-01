@@ -80,8 +80,12 @@ describe('the right rail', () => {
 
     await act(async () => { toggle().click() })
     expect(host.textContent).toContain('这里显示最近生成或修改的代码、文档')
+    expect(host.querySelector('.panel-right-rail')?.classList.contains('is-closing')).toBe(false)
 
     await act(async () => { toggle().click() })
+    // 收起先播退出动画，动画期间保留挂载并带 is-closing，结束后才卸载。
+    expect(host.querySelector('.panel-right-rail')?.classList.contains('is-closing')).toBe(true)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 320)) })
     expect(host.querySelector('.panel-right-rail')).toBeFalsy()
   })
 

@@ -179,6 +179,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   const [bubbleWidth, setBubbleWidth] = useState(0);
   const resizePending = useRef(false);
   const drawerExit = useExitAnimation(190);
+  const rightRailExit = useExitAnimation(190);
   const [libraryOpen, setLibraryOpenRaw] = useState(false);
   // 右栏：closed 收起、overlay 覆盖在消息流上。和左侧会话库同一套抽屉。
   const [rightRail, setRightRail] = useState<'closed' | 'overlay'>('closed');
@@ -229,6 +230,12 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
       setBatchDeleteConfirm(false);
     }
     setLibraryOpenRaw(open);
+  }
+  // 右栏收起也先播退出动画，播完再卸载；切页复用展开动画由 key={railTab} 重播。
+  function closeRightRail() {
+    if (rightRail === 'closed') return;
+    rightRailExit.beginClose();
+    setRightRail('closed');
   }
   // The drawer's distance from the workspace's bottom edge — the composer
   // dock's height at this moment; live values arrive from the dock observer.
@@ -790,7 +797,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   // whenever either box resizes, so the drawer follows the composer through
   // collapses, expansions, and every added line.
   useLayoutEffect(() => {
-    if (!libraryOpen && rightRail === 'closed') {
+    if (!libraryOpen && rightRail === 'closed' && !rightRailExit.closing) {
       // Closing: keep the frozen offset so the exit plays where it was.
       if (!drawerExit.closing) setDrawerBottom(null);
       return;
@@ -805,7 +812,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
     observer.observe(workspace);
     observer.observe(dock);
     return () => observer.disconnect();
-  }, [libraryOpen, rightRail, drawerExit.closing]);
+  }, [libraryOpen, rightRail, drawerExit.closing, rightRailExit.closing]);
 
   useEffect(() => {
     if (!voiceError) return
@@ -1423,7 +1430,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
   async function openLibrary(options?: { rename?: { id: string; title: string }; remove?: { id: string } }) {
     await expandPanel();
     // 左右栏各占一半；面板不够宽时不允许同时打开，先收起右栏。
-    if (rightRail !== 'closed' && bubbleWidth < 380) setRightRail('closed');
+    if (rightRail !== 'closed' && bubbleWidth < 380) closeRightRail();
     setLibraryOpen(true);
     setModelPickerOpen(false);
     setSessionMenuOpen(false);
@@ -2162,7 +2169,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
     resizePending.current = true;
     const next = !expanded;
     try {
-      if (!next) setRightRail('closed');
+      if (!next) closeRightRail();
       await petBridge().setBubbleExpanded(next);
       setSessionMenuOpen(false);
       setExpanded(next);
@@ -2271,7 +2278,7 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
             onClick={() => {
               if (rightRail !== 'closed') {
                 if (railTab === 'plan') { setRailTab('preview'); return }
-                setRightRail('closed'); return
+                closeRightRail(); return
               }
               void (async () => {
                 await expandPanel()
@@ -2304,9 +2311,9 @@ export function PanelBubble({ visible, snapshot: mainSnapshot, error, run, direc
             <button type="button" aria-label="关闭更新提示" title="关闭" onClick={() => setUpdateNotice(null)}>×</button>
           </div>
         </div>}
-        {rightRail !== 'closed' && <RightRail railTab={railTab} snapshot={snapshot} preview={preview} bottom={drawerBottom ?? 0} onClose={() => setRightRail('closed')} />}
+        {(rightRail !== 'closed' || rightRailExit.closing) && <RightRail key={railTab} railTab={railTab} snapshot={snapshot} preview={preview} bottom={drawerBottom ?? 0} closing={rightRail === 'closed'} onAnimationEnd={rightRailExit.endClose} onClose={closeRightRail} />}
         <div className="panel-chat-body">
-        {(libraryOpen || drawerExit.closing) && drawerBottom !== null && <aside className={`panel-library-drawer${libraryOpen ? '' : ' is-closing'}`} style={{ bottom: drawerBottom ?? 0 }} aria-label="会话列表" onAnimationEnd={drawerExit.endClose}>
+        {(libraryOpen || drawerExit.closing) && drawerBottom !== null && <aside key={libraryTab} className={`panel-library-drawer${libraryOpen ? '' : ' is-closing'}`} style={{ bottom: drawerBottom ?? 0 }} aria-label="会话列表" onAnimationEnd={drawerExit.endClose}>
           <LibraryHeader tab={libraryTab} busy={libraryBusy} multiSelect={multiSelect} atLimit={recentSessions.length >= UNARCHIVED_LIMIT} limitHint={`同时打开的对话最多 ${UNARCHIVED_LIMIT} 个，先归档一个再新建`} onBack={() => setLibraryOpen(false)} onToggleMulti={() => { if (multiSelect) { setMultiSelect(false); clearSelection(); } else { setMultiSelect(true); setDeleteId(null); setRenameId(null); } }} onImport={() => { void run(async (bridge) => { await bridge.importConversation?.(); }); }} onNew={() => { void createConversation(); }} />
           {libraryTab === 'sessions' && <>
           <div className="panel-library-tabs" role="tablist" aria-label="会话状态">
